@@ -1,0 +1,169 @@
+[
+  {
+    "template": "project-flow",
+    "steps": [
+      "plan"
+    ],
+    "workspace": "<workspace>\\work\\benchmarks-20261019\\workspaces\\pooled\\warehouse",
+    "phase": "planning",
+    "ts": 1792368229.512,
+    "run_id": "20261019T080349-088655",
+    "seq": 1,
+    "type": "run.started"
+  },
+  {
+    "step": "plan",
+    "title": "项目规划",
+    "provider": "chief-glm53",
+    "ts": 1792368230.584,
+    "run_id": "20261019T080349-088655",
+    "seq": 2,
+    "type": "step.started"
+  },
+  {
+    "step": "plan",
+    "provider": "chief-glm53",
+    "by": "default",
+    "p": null,
+    "margin": null,
+    "ts": 1792368230.585,
+    "run_id": "20261019T080349-088655",
+    "seq": 3,
+    "type": "step.routed"
+  },
+  {
+    "provider": "chief-glm53",
+    "model": "glm-5.3",
+    "attempt": 1,
+    "latency_s": 7.3,
+    "usage": {
+      "prompt_tokens": 1371,
+      "completion_tokens": 476,
+      "reasoning_tokens": 17
+    },
+    "cost_usd": 0.0040138000000000005,
+    "step": "plan",
+    "ts": 1792368237.862,
+    "run_id": "20261019T080349-088655",
+    "seq": 4,
+    "type": "model.call"
+  },
+  {
+    "step": "t-store",
+    "provider": "free-flash",
+    "by": "default",
+    "p": null,
+    "margin": null,
+    "ts": 1792368238.92,
+    "run_id": "20261019T080349-088655",
+    "seq": 5,
+    "type": "step.routed"
+  },
+  {
+    "step": "t-cli",
+    "provider": "free-flash",
+    "by": "default",
+    "p": null,
+    "margin": null,
+    "ts": 1792368239.926,
+    "run_id": "20261019T080349-088655",
+    "seq": 6,
+    "type": "step.routed"
+  },
+  {
+    "step": "t-reserve",
+    "provider": "free-flash",
+    "by": "default",
+    "p": null,
+    "margin": null,
+    "ts": 1792368240.985,
+    "run_id": "20261019T080349-088655",
+    "seq": 7,
+    "type": "step.routed"
+  },
+  {
+    "step": "plan",
+    "provider": "chief-glm53",
+    "steps": [
+      "t-store",
+      "t-cli",
+      "t-reserve",
+      "review"
+    ],
+    "count": 4,
+    "ts": 1792368240.986,
+    "run_id": "20261019T080349-088655",
+    "seq": 8,
+    "type": "flow.planned"
+  },
+  {
+    "step": "plan",
+    "provider": "chief-glm53",
+    "chars": 1193,
+    "tier": "heavy",
+    "ts": 1792368240.986,
+    "run_id": "20261019T080349-088655",
+    "seq": 9,
+    "type": "step.completed"
+  },
+  {
+    "template": "project-flow",
+    "title": "",
+    "steps": [
+      "plan",
+      "t-store",
+      "t-cli",
+      "t-reserve",
+      "review"
+    ],
+    "resume": true,
+    "tier": "mid",
+    "workspace": "<workspace>\\work\\benchmarks-20261019\\workspaces\\pooled\\warehouse",
+    "ts": 1792368241.003,
+    "run_id": "20261019T080349-088655",
+    "seq": 10,
+    "type": "run.started"
+  },
+  {
+    "difficulty": "mid",
+    "reason": "续跑沿用原判",
+    "provider": "",
+    "confidence": null,
+    "ts": 1792368241.003,
+    "run_id": "20261019T080349-088655",
+    "seq": 11,
+    "type": "jev.note"
+  },
+  {
+    "step": "plan",
+    "reason": "already-done",
+    "ts": 1792368241.02,
+    "run_id": "20261019T080349-088655",
+    "seq": 12,
+    "type": "step.skipped"
+  },
+  {
+    "step": "t-store",
+    "title": "SQLite持久层与Inventory核心",
+    "tier": "mid",
+    "ts": 1792368241.021,
+    "run_id": "20261019T080349-088655",
+    "seq": 13,
+    "type": "step.started"
+  },
+  {
+    "step": "t-store",
+    "error": "RuntimeError: CLI执行器失败(free-flash, rc=124): 空返回",
+    "ts": 1792368721.273,
+    "run_id": "20261019T080349-088655",
+    "seq": 14,
+    "type": "step.failed"
+  },
+  {
+    "error": "RuntimeError: CLI执行器失败(free-flash, rc=124): 空返回",
+    "ts": 1792368721.275,
+    "run_id": "20261019T080349-088655",
+    "seq": 15,
+    "type": "run.failed"
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "tasks": [
+    {
+      "id": "album",
+      "task": "核对 Android 相册保存结果",
+      "needs": [],
+      "contract": {
+        "read_paths": [
+          "flutter_app/lib/domain/models.dart",
+          "flutter_app/lib/platform/app_platform.dart"
+        ],
+        "write_paths": [
+          "flutter_app/lib/platform/android_app_platform.dart"
+        ]
+      }
+    },
+    {
+      "id": "windows",
+      "task": "处理 Windows 文件落地",
+      "needs": [],
+      "contract": {
+        "read_paths": [
+          "flutter_app/lib/platform/app_platform.dart"
+        ],
+        "write_paths": [
+          "flutter_app/lib/platform/windows_app_platform.dart"
+        ]
+      }
+    },
+    {
+      "id": "resume",
+      "task": "处理导出恢复",
+      "needs": [
+        "album"
+      ],
+      "contract": {
+        "read_paths": [
+          "flutter_app/lib/domain/models.dart",
+          "flutter_app/lib/platform/app_platform.dart"
+        ],
+        "write_paths": [
+          "flutter_app/lib/presentation/editor/export_service.dart"
+        ]
+      }
+    },
+    {
+      "id": "ui",
+      "task": "显示恢复状态",
+      "needs": [
+        "resume"
+      ],
+      "contract": {
+        "read_paths": [
+          "flutter_app/lib/domain/models.dart"
+        ],
+        "write_paths": [
+          "flutter_app/lib/presentation/editor/export_dialog.dart"
+        ]
+      }
+    }
+  ]
+}

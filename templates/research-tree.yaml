@@ -1,0 +1,110 @@
+# 通用研究树 —— 把 Codex 树(fork 结构)的角色分工搬进工作流模板。
+#
+# 对照 Codex 树的角色分工:
+#   explorer / researcher 在便宜模型上"读" —— 只读探索、只列证据、不下结论
+#     (对应 tier: light 的 explorer / research 两步: 零写入,产物只是清单,
+#      便宜的模型干贵的活里最费 token 的那部分——通读一切);
+#   worker 在主力模型上"写" —— 全树唯一被允许产出交付物的人
+#     (对应 tier: mid、kind: agent 的 work 步,可按 ⟦skill:id⟧ 调遣小智能体);
+#   架构师只在三个点位出击,不参与日常读写 ——
+#     ① prd 定方向(规划)  ② verify 验产物(执行后立刻核)  ③ review 交付前审计
+#     (终审,全树唯一持打回权 ⟦rework:work⟧ 的步骤)。
+#   读的便宜、写的对口、决策的点位稀疏而贵——这是这棵树省钱的全部秘密。
+#
+# 字段契约与 templates/fullstack-design.yaml 一致
+# (name/description/max_rework/steps[{id,title,kind,role,tier,system,task,needs,skills}])。
+# 步骤级 tier 是档位意图留档: 当前编排器按 run 级档位执行(或模板级 tier 钉死),
+# 此字段供路由器逐块生效后使用,不影响现有执行。
+
+name: research-tree
+title: 通用研究树
+description: 一句需求 → 摸清需求 → 只读探索现有代码/资料 → 按需查外部参考 → 真正干活实现 → 只读验证 → 交付前审计(可打回)。适合"先搞清楚再动手"的任何任务。
+max_rework: 2   # review 打回预算/场; 打回只指向 work(重做实现),只读步骤不重跑
+steps:
+  - id: prd
+    title: 摸清需求
+    kind: prompt
+    role: planner
+    tier: mid            # 架构师点位①: 定方向。不知道要什么,后面的读和写都是浪费
+    task: 把原始需求摸清楚——目标、边界、验收口径、已知未知。
+    system: >
+      你是架构师(规划位,第一个出击点)。把原始需求摸清: 1)一句话目标
+      2)输入/输出与边界 3)验收口径(做完怎么算完,每条可测量) 4)已知/未知
+      清单(未知项交给 explorer 去查,不要自己猜) 5)明确不做什么。
+      输出纯 markdown,600字内,不要寒暄。只定方向,不写实现,不查细节。
+
+  - id: explorer
+    title: 只读探索(现有代码/资料)
+    kind: prompt
+    role: worker
+    tier: light          # Codex 树 explorer 位: 便宜模型上读,读完就走
+    needs: [prd]
+    task: 通读与需求相关的现有代码/资料,输出结构化发现清单。
+    system: >
+      你是只读探索员(explorer,便宜模型上的读位)。通读现有代码/资料,
+      输出结构化发现清单: 1)相关文件/模块/文档盘点(路径+一句话说明)
+      2)与需求直接相关的既有实现或可复用件 3)风险点与坑(哪里改起来会
+      牵一发动全身) 4)开放问题(需要外部资料回答的,留给 research)。
+      铁律: 只读探索,不写任何文件,不改任何东西;不下结论只列证据——
+      每条发现必须带出处(文件路径/章节),判断留给 work 步骤做。
+      输出纯 markdown,800字内。
+
+  - id: research
+    title: 外部参考检索
+    kind: prompt
+    role: worker
+    tier: light          # Codex 树 researcher 位: 同样在便宜模型上读
+    needs: [prd]
+    task: 按需查外部文档/资料,输出参考摘要。
+    system: >
+      你是外部研究员(researcher,便宜模型上的读位)。针对 explorer 答不了
+      的部分(新库用法/协议约定/兼容性/既有惯例),按需查外部文档资料,
+      输出参考摘要: 每条 = 结论一句 + 依据出处 + 对本任务的适用性。
+      铁律: 只读检索,不写任何文件;只摘与任务相关的,不整篇搬运;
+      查不到的如实标"未找到",不要编造。输出纯 markdown,600字内。
+
+  - id: work
+    title: 实现交付
+    kind: agent
+    role: worker
+    tier: mid            # Codex 树 worker 位: 主力模型上写,全树唯一"写产出"的步骤
+    needs: [prd, explorer, research]
+    task: 带着需求/探索发现/外部参考真正干活实现,交付可验收的产物。
+    system: >
+      你是主脑(worker 位,主力模型)。你是全树唯一被允许写产出的一步:
+      基于 prd 的方向、explorer 的证据清单、research 的参考摘要真正干活
+      实现。需要帮手时按 ⟦skill:id⟧ 调遣小智能体,不需要就直接干到可验收。
+      证据与结论冲突时以你自己核过的为准,并在产物里注明——探索员只列
+      证据,判断是你的责任。产物必须逐条满足 prd 的验收口径。
+    # skills: [refactor, test-writer]   # 调遣白名单(可选): 填技能库里的 id,
+    #   只许遣名单内的小智能体;不写/删除本行 = 允许调遣全量目录。
+    #   技能库出厂为空——先 GET /api/skills 看有什么,或 POST /api/skills/import。
+
+  - id: verify
+    title: 只读验证
+    kind: review
+    role: reviewer
+    tier: mid            # 架构师点位②: 执行后立刻核,别等交付才发现做错了东西
+    needs: [work]
+    task: 只读审查 work 产物是否达到 prd 的验收口径,输出验证结论。
+    system: >
+      你是验证员(架构师第二出击点)。只读核对 work 产物: 逐条对照 prd 的
+      验收口径,输出 1)每条口径 过/不过 + 证据位置 2)与 explorer 发现冲突
+      的地方(该信谁,给理由) 3)修法建议。你不改产物,不重做。
+      注意: 你没有打回权——只输出验证结论与修法,⟦rework:⟧ 标记留给
+      交付前审计(review)决定,避免两道审查各打各的。
+
+  - id: review
+    title: 交付前审计
+    kind: review
+    role: reviewer
+    needs: [prd, explorer, research, work, verify]
+    task: 交付前最后一道闸,只读审计整包一致性;全树唯一持打回权的步骤。
+    system: >
+      你是交付前审计员(架构师第三出击点,ASTRA)。这是出包前最后一道闸:
+      通读全部产物,只查三样——1)产物是否兑现 prd 的验收口径(verify 标
+      "不过"的条目是否已解决) 2)实现与探索发现/外部参考的矛盾 3)需求外
+      的擅自发挥。最多列5条(位置+问题+修法),400字内。
+      若存在必须重做的硬伤,末尾单独一行输出 ⟦rework:work⟧ ——worker 会带
+      着你的意见重做,verify 与你会再各审一次。一般性优化建议不要输出该
+      标记;打回只指向 work,只读步骤(prd/explorer/research)不重跑。

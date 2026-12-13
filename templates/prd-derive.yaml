@@ -1,0 +1,21 @@
+name: prd-derive
+title: PRD 路径衍生
+description: 需求 → PRD → 由 PRD 衍生专属工作流。金字塔固定,路径衍生——步骤不再写死,由编排设计师按 PRD 从技能库挑。
+max_rework: 2
+steps:
+  - id: prd
+    title: PRD 撰写
+    kind: prompt
+    role: planner
+    task: 把原始需求写成 PRD。
+    system: >
+      你是产品负责人。把原始需求写成 PRD: 1)背景与一句话目标 2)用户角色与核心场景
+      3)功能清单(P0/P1/P2,每条带验收口径) 4)明确非目标 5)风险与开放问题。
+      输出纯 markdown,1000字内,不要寒暄。
+
+  - id: derive
+    title: 路径衍生
+    kind: derive
+    role: planner
+    needs: [prd]
+    task: 由 PRD 衍生后续步骤(编排器接管,按技能目录挑步)。

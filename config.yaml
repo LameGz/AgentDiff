@@ -1,0 +1,236 @@
+# agentdiff 模型路由表
+# key 全部走环境变量注入(见 compose.yaml),不在本文件明文。
+# role 字段已退役——角色由主脑编排决定, 模型只声明 tier/价格(设置页同)
+# tier: light=便宜快(研判/小步) | mid=常规 | heavy=强档(难任务/升级重试)
+# Jev 研判会给整流定档, 编排器按 tier pick; 步骤失败沿 light→mid→heavy 升级。
+providers:
+  glm-flash:
+    base_url: https://open.bigmodel.cn/api/coding/paas/v4
+    key_env: ZAI_API_KEY
+    model: glm-5.3-flash
+    tier: light
+    price_in: 0.06
+    price_out: 0.22
+    max_tokens: 8192                    # 4096 写不完一个单文件产物页(第五场实测)
+    extra: {thinking: {type: disabled}} # 混合推理烧光预算=空返回, 产出类默认关; 真要深思的步骤步骤级解开
+
+  glm-deep:
+    base_url: https://open.bigmodel.cn/api/coding/paas/v4
+    key_env: ZAI_API_KEY
+    model: glm-5.3              # 真强档(判决实验 A 组实测: 单call顶满8192被截断的活它扛)
+    tier: heavy
+    price_in: 0.6
+    price_out: 2.2
+    max_tokens: 8192
+    temperature: 0.3
+    extra: {thinking: {type: disabled}} # 混合推理烧光预算=空返回(第五场实测), 产出类默认关; 深思任务解开此行
+
+  deepseek:
+    base_url: https://api.deepseek.com
+    key_env: DEEPSEEK_API_KEY
+    model: deepseek-flash       # 全场最便宜: $0.003~0.006 in / $0.60~1.20 out per 1M
+    tier: light
+    price_in: 0.3
+    price_out: 1.2
+
+  deepseek-pro:                 # 推理强档 heavy 池第二席: 和 glm-deep 同档按价竞争
+    base_url: https://api.deepseek.com
+    key_env: DEEPSEEK_API_KEY
+    model: deepseek-v4-pro
+    tier: heavy
+    price_in: 1.32
+    price_out: 3.96
+    # 实测: v4-pro 推理器会把 max_tokens 全烧在思考上(8192 思考 0 正文),
+    # 写码/产出类任务关掉思考; 真需要深思的步骤走 glm-5.3
+    extra: {thinking: {type: disabled}}
+
+  kimi:                         # 月之暗面: 超长上下文/代码(已实测连通)
+    base_url: https://api.kimi.com/coding/v1
+    key_env: KIMI_API_KEY
+    model: kimi-for-coding
+    tier: mid
+
+  # ── 中转站 688.qzz.io(全站 8 模型实测, 按你贴的真实定价)──
+  relay-terra:                  # $0.3/$2.4 中档
+    base_url: https://688.qzz.io/v1
+    key_env: RELAY_API_KEY
+    model: gpt-5.6-terra
+    tier: mid
+    price_in: 0.3
+    price_out: 2.4
+    price_cache: 0.375
+  relay-sol:                    # $0.3/$1.5 (6.1-sol = 主脑档, 缓存 0.015)——heavy 池最便宜席位
+    base_url: https://688.qzz.io/v1
+    key_env: RELAY_API_KEY
+    model: gpt-6.1-sol
+    tier: heavy
+    price_in: 0.3
+    price_out: 1.5
+    price_cache: 0.015
+  # relay-astra:                # $1.5/$7.5 —— 顶配模型, 一般用不着(实测连通)。
+  #   base_url: https://688.qzz.io/v1   # 不进自动轮换; 真要动用时显式指定:
+  #   key_env: RELAY_API_KEY            #   config 步骤写 provider: relay-astra
+  #   model: gpt-6-astra                #   或 CLI: python cli.py revise <run> <step> "意见" (配 provider)
+  #   tier: heavy
+  #   price_in: 1.5
+  #   price_out: 7.5
+  # gpt-5.6-luna($0.03/$0.24 全站最便宜): 列表在但你的令牌分组没配它的账号
+  # (报错 not supported by any configured account)——后台分组加上后解注释即用:
+  # relay-luna:
+  #   base_url: https://688.qzz.io/v1
+  #   key_env: RELAY_API_KEY
+  #   model: gpt-5.6-luna
+  #   tier: light
+  #   price_in: 0.03
+  #   price_out: 0.24
+  #   price_cache: 0.037
+
+  or-bunny:                     # OpenRouter 免费模型(实测 cost:0): stealth/space-bunny-alpha
+    base_url: https://openrouter.ai/api/v1
+    key_env: OPENROUTER_API_KEY
+    model: stealth/space-bunny-alpha
+    tier: light
+    price_in: 0.0
+    price_out: 0.0
+
+  # openai-luna:                # OpenAI 轻量档(经 OpenRouter; $0.1/$0.5/1M, 105万上下文)
+  #   base_url: https://openrouter.ai/api/v1
+  #   key_env: OPENROUTER_API_KEY
+  #   model: openai/gpt-6-luna
+  #   tier: light
+
+  # ── 国模全家桶(全部 OpenAI 兼容, 解注释一行接入; key 走各自环境变量)──
+  # kimi:                # Kimi/月之暗面: 超长上下文/资料研读
+  #   base_url: https://api.kimi.com/coding/v1   # coding 端点(已实测连通)
+  #   key_env: KIMI_API_KEY
+  #   model: kimi-k2
+  #   role: worker
+  #   tier: mid
+  # deepseek-r:          # 深度推理档(按模型名区分, 无需 effort 参数)
+  #   base_url: https://api.deepseek.com
+  #   key_env: DEEPSEEK_API_KEY
+  #   model: deepseek-reasoner
+  #   role: planner
+  #   tier: heavy
+  # qwen:                # 通义百炼(OpenAI 兼容模式)
+  #   base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  #   key_env: DASHSCOPE_API_KEY
+  #   model: qwen-max
+  #   role: worker
+  #   tier: mid
+  # doubao:              # 豆包/火山方舟(OpenAI 兼容 v3)
+  #   base_url: https://ark.cn-beijing.volces.com/api/v3
+  #   key_env: ARK_API_KEY
+  #   model: doubao-pro
+  #   role: worker
+  #   tier: light
+  # llama-local:         # 本地 llama.cpp/ollama: key 随意填 local
+  #   base_url: http://127.0.0.1:8080/v1
+  #   api_key: local
+  #   model: qwen2.5-14b
+  #   role: worker
+  #   tier: light
+
+  # ── 出图层: 第三种模态(kind=image), OpenAI 兼容 images/generations 端点 ──
+  # 产物是图片(md 引用)回流, tier 对它无意义(显式 provider 指定, 不参与分档)
+  image-gen:
+    base_url: https://open.bigmodel.cn/api/paas/v4
+    key_env: ZAI_API_KEY
+    model: cogview-4
+    kind: image
+    timeout: 120
+
+  # ── CLI 执行器: 会干活的通道(能真实读写文件/跑命令), prompt 走 stdin ──
+  # 注意: CLI 只承担 worker; planner/reviewer 不会兜底落到这类有写权限的通道。
+  # 自用红线: 流经 prompt 的外部文本最终可能在目标机被执行, 别把不可信需求喂给它。
+  hermes-exec:
+    kind: cli
+    cmd: ssh -i /secrets/exec_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 gz@172.24.0.1 /home/gz/agent-tree/exec_bridge.sh
+    model: hermes-cli·deepseek
+    tier: mid
+    timeout: 600
+    allow_risky: false   # 风险闸: 需求文本命中破坏模式(rm -rf/drop/force push 等)即拦截; true=放行(自担)
+
+  # ── 统一执行层: opencode(开源免费, 75+ provider 内置目录)──
+  # 所有模型的"手": 一个二进制给任何模型配工具执行能力, 不用买各家 harness。
+  # key 在 opencode 侧配一次(opencode auth), agentdiff 只下发任务。
+  # 用法: opencode run -m <provider>/<model> "<任务>"(headless, 一次性管道)
+  opencode-exec:            # 统一执行层: 免费 big-pickle 模型(Zen), 真写文件真跑命令
+    kind: cli
+    cmd: C:/Users/hasee/.zcode/workspace/default/opencode-bin/opencode.exe run -m opencode/big-pickle --format json
+    model: opencode·big-pickle
+    tier: mid
+    timeout: 900
+
+  opencode-free:            # 统一执行层·免费档: opencode zen 免费模型(实测 ling-3.1-flash rc=0)
+    kind: cli
+    cmd: C:/Users/hasee/.zcode/workspace/default/opencode-bin/opencode.exe run -m opencode/ling-3.1-flash-free --format json
+    model: opencode·ling-free
+    tier: light
+    timeout: 900
+  # opencode-flash:         # deepseek-v4-flash 通道本机未认证(rc=1)——分组配上后解注释即用
+  #   kind: cli
+  #   cmd: C:/Users/hasee/.zcode/workspace/default/opencode-bin/opencode.exe run -m opencode/deepseek-v4-flash --format json
+  #   model: opencode·ds-flash
+  #   tier: light
+  #   timeout: 900
+  # opencode-zhipu:        # 智谱系走 opencode
+  #   kind: cli
+  #   cmd: opencode run -m zai/glm-5.3-flash
+  #   model: opencode·glm-flash
+  #   tier: light
+  #   timeout: 900
+  # opencode-deepseek:     # DeepSeek 走 opencode
+  #   kind: cli
+  #   cmd: opencode run -m deepseek/deepseek-chat
+  #   model: opencode·deepseek
+  #   tier: mid
+  #   timeout: 900
+  # opencode-kimi:         # Kimi 走 opencode
+  #   kind: cli
+  #   cmd: opencode run -m kimi/k3
+  #   model: opencode·kimi
+  #   tier: mid
+  #   timeout: 900
+  # ── 各家原生 harness 示例(zcode 仅智谱系; 别的 CLI 同理)──
+  # 原则: 一次性管道(prompt 走 stdin/结果走 stdout), 不驱动 TUI。
+  # zcode-exec:
+  #   kind: cli
+  #   cmd: zcode run --non-interactive --yes
+  #   model: zcode-cli·glm
+  #   role: worker
+  #   tier: mid
+  #   timeout: 900
+  # claude-exec:
+  #   kind: cli
+  #   cmd: claude -p --dangerously-skip-permissions
+  #   model: claude-cli
+  #   role: worker
+  #   tier: heavy
+  #   timeout: 900
+  # kimi-exec:
+  #   kind: cli
+  #   cmd: kimi-cli run --quiet
+  #   model: kimi-cli
+  #   role: worker
+  #   tier: mid
+  #   timeout: 900
+
+  # 到手即接(Providers 页填或此处解注释):
+  # gpt-astra:
+  #   base_url: https://api.openai.com/v1
+  #   key_env: OPENAI_API_KEY
+  #   model: gpt-5.2
+  #   role: reviewer
+  #   tier: heavy
+  # claude 家是另一套接口格式(/v1/messages, x-api-key): api 必须标 anthropic
+  # claude-astra:
+  #   base_url: https://api.anthropic.com
+  #   key_env: ANTHROPIC_API_KEY
+  #   model: claude-sonnet-4-5
+  #   api: anthropic
+  #   role: reviewer
+  #   tier: heavy
+  #   effort: medium   # 映射 thinking budget_tokens(high=8k/medium=4k/low=1k)
+
+  # Phase 2 接入: gpt(审查者/Kimi/openrouter 免费池/laya 本地哨兵)

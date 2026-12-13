@@ -1,0 +1,71 @@
+{
+  "goal": "让用户批量导出照片，中断后可以继续，同一张照片不会被重复写入。",
+  "decisions": {},
+  "tasks": [
+    {
+      "id": "album",
+      "task": "区分相册写入成功、失败和回执未知三种结果",
+      "owner": "林岚",
+      "needs": [],
+      "skills": ["相册接口", "故障模拟"],
+      "acceptance": ["模拟照片已写入但回执丢失，能区分回执未知和明确失败。"],
+      "assumptions": {"receipt": "hold"},
+      "contract": {
+        "read_paths": [],
+        "write_paths": ["src/album.py"]
+      }
+    },
+    {
+      "id": "resume",
+      "task": "重启后根据写入结果恢复导出队列",
+      "owner": "陈默",
+      "needs": ["album"],
+      "skills": ["队列恢复", "幂等性测试"],
+      "acceptance": ["在回执丢失后重启两次，相册中同一张照片仍只有一份。"],
+      "assumptions": {"receipt": "retry"},
+      "contract": {
+        "read_paths": [],
+        "write_paths": ["src/resume.py"]
+      }
+    },
+    {
+      "id": "ui",
+      "task": "在导出界面显示恢复状态和可执行的操作",
+      "owner": "许宁",
+      "needs": ["resume"],
+      "skills": ["界面交互"],
+      "acceptance": ["恢复队列后，界面显示的状态和可用操作与队列一致。"],
+      "assumptions": {},
+      "contract": {
+        "read_paths": [],
+        "write_paths": ["src/ui.py"]
+      }
+    },
+    {
+      "id": "windows",
+      "task": "处理 Windows 本地导出目录里的同名文件",
+      "owner": "周航",
+      "needs": [],
+      "skills": ["Windows 文件系统"],
+      "acceptance": ["导出目录已有同名文件时，原文件内容保持不变，新文件可以打开。"],
+      "assumptions": {},
+      "contract": {
+        "read_paths": [],
+        "write_paths": ["src/windows.py"]
+      }
+    },
+    {
+      "id": "preview",
+      "task": "按照片方向生成导出前的缩略图",
+      "owner": "叶青",
+      "needs": [],
+      "skills": ["图像处理"],
+      "acceptance": ["横拍和竖拍的缩略图方向都与原照片一致。"],
+      "assumptions": {},
+      "contract": {
+        "read_paths": [],
+        "write_paths": ["src/preview.py"]
+      }
+    }
+  ]
+}

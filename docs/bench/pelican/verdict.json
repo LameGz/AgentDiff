@@ -1,0 +1,107 @@
+{
+  "A": {
+    "tag": "A·glm-5.3一把梭",
+    "elapsed_s": 27.8,
+    "usage": {
+      "prompt_tokens": 137,
+      "completion_tokens": 2671,
+      "reasoning_tokens": 22
+    },
+    "cost_usd": 0.006,
+    "chars": 6640,
+    "grade": {
+      "hits": 5,
+      "total": 5,
+      "detail": {
+        "html完整": true,
+        "svg矢量": true,
+        "动画机制": true,
+        "轮子圆": true,
+        "自包含": true
+      }
+    },
+    "dir": "C:\\Users\\hasee\\.zcode\\workspace\\default\\agent-tree\\data\\bench-pelican-20261006T205606\\runs\\a-glm53-oneshot"
+  },
+  "C": {
+    "tag": "C·flash一把梭",
+    "elapsed_s": 41.0,
+    "usage": {
+      "prompt_tokens": 137,
+      "completion_tokens": 2725,
+      "reasoning_tokens": 19
+    },
+    "cost_usd": 0.0006,
+    "chars": 6848,
+    "grade": {
+      "hits": 5,
+      "total": 5,
+      "detail": {
+        "html完整": true,
+        "svg矢量": true,
+        "动画机制": true,
+        "轮子圆": true,
+        "自包含": true
+      }
+    },
+    "dir": "C:\\Users\\hasee\\.zcode\\workspace\\default\\agent-tree\\data\\bench-pelican-20261006T205606\\runs\\c-flash-oneshot"
+  },
+  "B": {
+    "tag": "B·agent-tree编排",
+    "run_id": "20261006T205949-48fdc5",
+    "elapsed_s": 63.7,
+    "usage": {
+      "prompt_tokens": 3050,
+      "completion_tokens": 3179,
+      "reasoning_tokens": 0
+    },
+    "cost_usd": 0.0097,
+    "chars": 6845,
+    "grade": {
+      "hits": 5,
+      "total": 5,
+      "detail": {
+        "html完整": true,
+        "svg矢量": true,
+        "动画机制": true,
+        "轮子圆": true,
+        "自包含": true
+      }
+    },
+    "status": "completed",
+    "tier": "light",
+    "steps": [
+      {
+        "id": "plan",
+        "title": "主脑编排",
+        "kind": "plan",
+        "role": "planner",
+        "preferences": []
+      },
+      {
+        "id": "d-svg-anim",
+        "title": "SVG 动画工程师",
+        "kind": "prompt",
+        "role": "worker",
+        "provider": null,
+        "system": "你是资深 SVG 动画工程师。只用代码画: 角色用 path/ellipse 组合出可辨识的形体, 动画用 <animateTransform>/<animate> 或 CSS @keyframes 让轮子转、腿踩、整体前进。直接输出完整 HTML, 不要解释。",
+        "task": "手写自包含 HTML: 用纯 SVG 矢量画角色与道具, SMIL/CSS 做真实动画。",
+        "needs": [],
+        "derived": true
+      },
+      {
+        "id": "d-html-audit",
+        "title": "HTML 审计员",
+        "kind": "review",
+        "role": "reviewer",
+        "provider": null,
+        "system": "你是只读审计员。审查给定 HTML: DOCTYPE/svg/动画标签是否齐, 动画是否真的会动(有 duration/repeat), 形体是否可辨识。输出最多5条问题与修改建议, 不重写。",
+        "task": "只读审查 HTML 产物: 结构完整/动画真实/形体可辨识, 输出问题清单。",
+        "needs": [
+          "d-svg-anim"
+        ],
+        "derived": true
+      }
+    ],
+    "dir": "C:\\Users\\hasee\\.zcode\\workspace\\default\\agent-tree\\data\\bench-pelican-20261006T205606\\runs\\20261006T205949-48fdc5"
+  }
+}

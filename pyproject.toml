@@ -1,0 +1,44 @@
+# agentdiff 打包定义(uvx/pipx 一行接入的载体)。
+#
+# 目标体验(推上 GitHub 即生效, 无需发 PyPI):
+#   uvx --from git+https://github.com/LameGz/AgentDiff agentdiff mcp
+#
+# 设计要点:
+#   - 包目录仍叫 app/(uvx/pipx 是隔离环境, 无命名冲突; 源码态/Docker/桌面打包零影响);
+#   - 资源由 force-include 映射进包内(templates/workflows/config.yaml), 源码树不产生副本;
+#   - 版本单源在 app/__init__.py 的 __version__, hatch 动态读取。
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentdiff"
+description = "同一个 Git 项目，不同的开发者和编程智能体。自动对比独立审计报告，发现认知分歧，用 Git 协调分工、验收和变更复核。"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "LameGz" }]
+keywords = ["git", "code-review", "handoff", "mcp", "change-impact", "multi-agent", "orchestration"]
+dynamic = ["version"]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "PyYAML>=6",
+    "sse-starlette>=2.0",
+    "sseclient-py>=1.8.2",
+]
+
+[project.scripts]
+agentdiff = "app.main:main"
+agent-tree = "app.main:main"
+
+[tool.hatch.version]
+path = "app/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"templates" = "app/templates"
+"workflows" = "app/workflows"
+"config.yaml" = "app/config.default.yaml"

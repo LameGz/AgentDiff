@@ -1,0 +1,1045 @@
+{
+ "models": {
+  "glm-4.5": {
+   "provider": "zhipu",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "price_cache": 0.11,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "Agentic工具调用",
+    "混合推理",
+    "代码生成",
+    "低成本"
+   ],
+   "summary": "355B MoE老旗舰, 工具调用可靠性曾是开源第一",
+   "sources": [
+    "https://docs.z.ai/guides/llm/glm-4.5"
+   ]
+  },
+  "glm-4.5-air": {
+   "provider": "zhipu",
+   "price_in": 0.2,
+   "price_out": 1.1,
+   "price_cache": 0.03,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "低成本通用",
+    "混合推理",
+    "轻量部署"
+   ],
+   "summary": "4.5的瘦身版, 便宜够用还能打Gemini 2.5 Flash",
+   "sources": [
+    "https://docs.z.ai/guides/llm/glm-4.5"
+   ]
+  },
+  "glm-4.6": {
+   "provider": "zhipu",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "price_cache": 0.11,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "代码生成",
+    "长上下文",
+    "Agentic",
+    "写作",
+    "搜索"
+   ],
+   "summary": "Claude Code/Cline生态里的老牌高性价比编程模型",
+   "sources": [
+    "https://docs.z.ai/guides/llm/glm-4.6"
+   ]
+  },
+  "glm-4.7": {
+   "provider": "zhipu",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "price_cache": 0.11,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "代码生成",
+    "工具调用",
+    "推理",
+    "前端审美",
+    "深度搜索"
+   ],
+   "summary": "上代旗舰, 主打交付完整可运行工程而非单点补全",
+   "sources": [
+    "https://docs.z.ai/guides/llm/glm-4.7"
+   ]
+  },
+  "glm-5": {
+   "desc": "",
+   "strengths": "中文/代码/Agentic, 便宜",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "ctx": null,
+   "price_source": "static"
+  },
+  "glm-5-turbo": {
+   "desc": "",
+   "strengths": "中文/代码/Agentic, 便宜",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "ctx": null,
+   "price_source": "static"
+  },
+  "glm-5.1": {
+   "desc": "",
+   "strengths": "中文/代码/Agentic, 便宜",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "ctx": null,
+   "price_source": "static"
+  },
+  "glm-5.2": {
+   "desc": "",
+   "strengths": "中文/代码/Agentic, 便宜",
+   "price_in": 0.6,
+   "price_out": 2.2,
+   "ctx": null,
+   "price_source": "static"
+  },
+  "kimi-for-coding": {
+   "desc": "",
+   "strengths": [
+    "代码生成",
+    "Claude Code集成",
+    "订阅制编程"
+   ],
+   "price_in": 0.9,
+   "price_out": 3.5,
+   "ctx": 1048576,
+   "price_source": "static",
+   "summary": "Kimi编程订阅专用模型, 平替Claude Code日常开发",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=kimi%20for%20coding",
+    "https://github.com/MoonshotAI/kimi-cli"
+   ]
+  },
+  "kimi-for-coding-highspeed": {
+   "desc": "",
+   "strengths": "超长上下文/资料研读",
+   "price_in": 0.9,
+   "price_out": 3.5,
+   "ctx": 262144,
+   "price_source": "static"
+  },
+  "k3": {
+   "desc": "",
+   "strengths": "—(请手填价格与用途)",
+   "price_in": 0.0,
+   "price_out": 0.0,
+   "ctx": 1048576,
+   "price_source": "static"
+  },
+  "k3-256k": {
+   "desc": "",
+   "strengths": "—(请手填价格与用途)",
+   "price_in": 0.0,
+   "price_out": 0.0,
+   "ctx": 262144,
+   "price_source": "static"
+  },
+  "codex-auto-review": {
+   "desc": "",
+   "strengths": "—(请手填价格与用途)",
+   "price_in": 0.0,
+   "price_out": 0.0,
+   "ctx": null,
+   "price_source": "static"
+  },
+  "gpt-5.5": {
+   "provider": "openai",
+   "price_in": 5.0,
+   "price_out": 30.0,
+   "price_cache": 0.5,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "community",
+   "strengths": [
+    "复杂推理",
+    "代码生成",
+    "Agentic"
+   ],
+   "summary": "上一代OpenAI高端推理, 社区仍拿它当编程参照系",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=deepseek%20v4",
+    "https://developers.openai.com/api/docs/models"
+   ]
+  },
+  "gpt-5.6-luna": {
+   "provider": "relay-688qzzio",
+   "desc": "",
+   "price_source": "live-web",
+   "confidence": "estimated",
+   "strengths": [
+    "低成本通用",
+    "高批量任务"
+   ],
+   "summary": "OpenAI系最省钱的走量档(中转别名, 类推GPT-6 Luna)",
+   "sources": [
+    "https://developers.openai.com/api/docs/models"
+   ]
+  },
+  "gpt-5.6-sol": {
+   "provider": "openai",
+   "price_in": 4.0,
+   "price_out": 20.0,
+   "price_cache": 0.4,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": "综合最强档, 贵"
+  },
+  "gpt-5.6-terra": {
+   "provider": "relay-688qzzio",
+   "desc": "",
+   "price_source": "live-web",
+   "confidence": "estimated",
+   "strengths": [
+    "未找到公开定位描述"
+   ],
+   "summary": "中转内部别名, 上游官方未单独列出, 推测为中端档",
+   "sources": [
+    "https://developers.openai.com/api/docs/models"
+   ]
+  },
+  "gpt-6-astra": {
+   "provider": "relay-688qzzio",
+   "desc": "",
+   "price_source": "live-web",
+   "confidence": "official",
+   "strengths": [
+    "顶级推理",
+    "代码生成",
+    "长上下文"
+   ],
+   "summary": "OpenAI最强旗舰, 最贵也最能打(中转别名)",
+   "sources": [
+    "https://developers.openai.com/api/docs/models"
+   ]
+  },
+  "gpt-6-sol": {
+   "desc": "",
+   "strengths": "—(请手填价格与用途)",
+   "price_in": 0.0,
+   "price_out": 0.0,
+   "ctx": null,
+   "price_source": "static"
+  },
+  "gpt-6.1-sol": {
+   "provider": "relay-688qzzio",
+   "desc": "",
+   "price_source": "live-web",
+   "confidence": "official",
+   "strengths": [
+    "复杂推理",
+    "代码生成",
+    "性价比"
+   ],
+   "summary": "接近Astra的能力, 便宜一截的主力干活模型(中转别名)",
+   "sources": [
+    "https://developers.openai.com/api/docs/models"
+   ]
+  },
+  "glm-5.3": {
+   "provider": "zhipu",
+   "price_in": 1.4,
+   "price_out": 4.4,
+   "price_cache": 0.26,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "中文/代码/Agentic",
+    "长上下文",
+    "Agentic长程",
+    "旗舰"
+   ],
+   "summary": "智谱旗舰, 终端/仓库级编程与Agent任务开源最强档",
+   "sources": [
+    "https://docs.z.ai/guides/llm/glm-5.3",
+    "https://hn.algolia.com/api/v1/search?query=GLM-5.3"
+   ]
+  },
+  "glm-5.3-flash": {
+   "provider": "zhipu",
+   "price_in": 0.15,
+   "price_out": 0.5,
+   "price_cache": 0.03,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "中文/代码",
+    "便宜",
+    "极速",
+    "Agentic轻活"
+   ],
+   "summary": "智谱 5.3 的极速便宜档, 研判/小步/轻活首选",
+   "sources": [
+    "https://z.ai/blog/glm-5.3-flash",
+    "https://wagtail.org/blog/one-month-on-glm-53-flash/",
+    "https://artificialanalysis.ai/models/glm-5-3-flash"
+   ]
+  },
+  "glm-4.5-flash": {
+   "provider": "zhipu",
+   "price_in": 0,
+   "price_out": 0,
+   "price_cache": 0,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "kimi-k3": {
+   "provider": "kimi",
+   "price_in": 20.0,
+   "price_out": 100.0,
+   "price_cache": 2.0,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official",
+   "strengths": [
+    "复杂推理",
+    "代码生成",
+    "Agentic编程",
+    "开放权重",
+    "中文"
+   ],
+   "summary": "开放权重前沿旗舰, 前端Code Arena一度登顶",
+   "sources": [
+    "https://platform.kimi.ai/docs/guide/use-kimi-k2-thinking-model",
+    "https://hn.algolia.com/api/v1/search?query=kimi%20k3"
+   ]
+  },
+  "kimi-k2.7-code": {
+   "provider": "kimi",
+   "price_in": 6.5,
+   "price_out": 27.0,
+   "price_cache": 1.3,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official",
+   "strengths": [
+    "代码生成",
+    "编程Agent",
+    "思考常开"
+   ],
+   "summary": "专为写代码/改代码/编程Agent调的K2.7",
+   "sources": [
+    "https://platform.kimi.ai/docs/guide/agent-support"
+   ]
+  },
+  "kimi-k2.7-code-highspeed": {
+   "provider": "kimi",
+   "price_in": 13.0,
+   "price_out": 54.0,
+   "price_cache": 2.6,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "kimi-k2.6": {
+   "provider": "kimi",
+   "price_in": 6.5,
+   "price_out": 27.0,
+   "price_cache": 1.1,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "deepseek-flash": {
+   "provider": "deepseek",
+   "price_in": 0.3,
+   "price_out": 1.2,
+   "price_cache": 0.006,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "低成本通用",
+    "工具调用",
+    "多模态",
+    "长上下文",
+    "可自托管"
+   ],
+   "summary": "白菜价全能选手, 社区说全面反超自家Pro",
+   "sources": [
+    "https://api-docs.deepseek.com/quick_start/pricing",
+    "https://hn.algolia.com/api/v1/search?query=deepseek%20v4"
+   ]
+  },
+  "deepseek-v4-pro": {
+   "provider": "deepseek",
+   "price_in": 1.32,
+   "price_out": 3.96,
+   "price_cache": 0.044,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "复杂推理",
+    "高精度",
+    "Agentic编程",
+    "长上下文"
+   ],
+   "summary": "精度压过GPT-5.5 Pro的推理旗舰, 价格约Flash四倍",
+   "sources": [
+    "https://api-docs.deepseek.com/quick_start/pricing",
+    "https://hn.algolia.com/api/v1/search?query=deepseek%20v4"
+   ]
+  },
+  "step-5-preview": {
+   "provider": "stepfun",
+   "price_in": 7.0,
+   "price_out": 20.0,
+   "price_cache": 0.35,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "step-3.7-flash": {
+   "provider": "stepfun",
+   "price_in": 1.35,
+   "price_out": 8.1,
+   "price_cache": 0.27,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "step-3.5-flash": {
+   "provider": "stepfun",
+   "price_in": 0.7,
+   "price_out": 2.1,
+   "price_cache": 0.14,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "minimax-m3": {
+   "provider": "minimax",
+   "price_in": 2.1,
+   "price_out": 8.4,
+   "price_cache": 0.42,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "minimax-m2.7": {
+   "provider": "minimax",
+   "price_in": 2.1,
+   "price_out": 8.4,
+   "price_cache": 0.42,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "minimax-m2.7-highspeed": {
+   "provider": "minimax",
+   "price_in": 4.2,
+   "price_out": 16.8,
+   "price_cache": 0.42,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "doubao-seed-2.1-pro": {
+   "provider": "doubao",
+   "price_in": 6.0,
+   "price_out": 30.0,
+   "price_cache": 1.2,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "doubao-seed-2.1-turbo": {
+   "provider": "doubao",
+   "price_in": 3.0,
+   "price_out": 15.0,
+   "price_cache": 0.6,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "doubao-seed-2.1-lite": {
+   "provider": "doubao",
+   "price_in": 0.8,
+   "price_out": 2.7,
+   "price_cache": 0.16,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "doubao-seed-2.0-pro": {
+   "provider": "doubao",
+   "price_in": 3.2,
+   "price_out": 16.0,
+   "price_cache": 0.64,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "doubao-seed-2.0-lite": {
+   "provider": "doubao",
+   "price_in": 0.6,
+   "price_out": 3.6,
+   "price_cache": 0.12,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "doubao-seed-2.0-mini": {
+   "provider": "doubao",
+   "price_in": 0.2,
+   "price_out": 2.0,
+   "price_cache": 0.04,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "CNY",
+   "confidence": "official"
+  },
+  "gpt-5": {
+   "provider": "openai",
+   "price_in": 1.25,
+   "price_out": 10.0,
+   "price_cache": 0.125,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "estimated",
+   "strengths": [
+    "统一推理",
+    "代码生成",
+    "Agentic"
+   ],
+   "summary": "2025年的一个模型统一切, 现已退居遗产档",
+   "sources": [
+    "https://developers.openai.com/api/docs/models"
+   ]
+  },
+  "gpt-5-mini": {
+   "provider": "openai",
+   "price_in": 0.25,
+   "price_out": 2.0,
+   "price_cache": 0.025,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "gpt-5-nano": {
+   "provider": "openai",
+   "price_in": 0.05,
+   "price_out": 0.4,
+   "price_cache": 0.005,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "claude-opus-5.5": {
+   "provider": "anthropic",
+   "price_in": 4.0,
+   "price_out": 20.0,
+   "price_cache": 0.2,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "claude-sonnet-5.5": {
+   "provider": "anthropic",
+   "price_in": 2.0,
+   "price_out": 10.0,
+   "price_cache": 0.2,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "claude-haiku-4.5": {
+   "provider": "anthropic",
+   "price_in": 1.0,
+   "price_out": 5.0,
+   "price_cache": 0.1,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "community",
+   "strengths": [
+    "低成本通用",
+    "快速编码",
+    "安全抗越狱",
+    "内容初筛"
+   ],
+   "summary": "便宜耐造的前线小兵, 预算档里最难被攻破",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=claude%20haiku%204.5"
+   ]
+  },
+  "grok-4.7": {
+   "provider": "xai",
+   "price_in": 2.0,
+   "price_out": 6.0,
+   "price_cache": 0.5,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official",
+   "strengths": [
+    "代码生成",
+    "聊天",
+    "实时搜索",
+    "性价比"
+   ],
+   "summary": "xAI最聪明的一款, 官方钦定代码+聊天默认模型",
+   "sources": [
+    "https://docs.x.ai/docs/models",
+    "https://hn.algolia.com/api/v1/search?query=grok%204.7"
+   ]
+  },
+  "grok-4.3": {
+   "provider": "xai",
+   "price_in": 1.25,
+   "price_out": 2.5,
+   "price_cache": 0.2,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "gemini-3.8-flash": {
+   "provider": "google",
+   "price_in": 0.75,
+   "price_out": 3.75,
+   "price_cache": 0.075,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "gemini-3.1-pro-preview": {
+   "provider": "google",
+   "price_in": 2.0,
+   "price_out": 12.0,
+   "price_cache": 0.2,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "gemini-3.5-flash-lite": {
+   "provider": "google",
+   "price_in": 0.3,
+   "price_out": 2.5,
+   "price_cache": 0.03,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "gemini-2.5-pro": {
+   "provider": "google",
+   "price_in": 1.25,
+   "price_out": 10.0,
+   "price_cache": 0.125,
+   "desc": "",
+   "price_source": "live-web",
+   "currency": "USD",
+   "confidence": "official"
+  },
+  "(hosted open models)": {
+   "provider": "nvidia-nim",
+   "desc": "",
+   "price_source": "live-web",
+   "confidence": "unavailable"
+  },
+  "(portal gateway)": {
+   "provider": "nous",
+   "desc": "",
+   "price_source": "live-web",
+   "confidence": "official-snapshot"
+  },
+  "cogview-4": {
+   "strengths": [
+    "文生图",
+    "中文文字渲染",
+    "开源"
+   ],
+   "summary": "开源出图模型, 招牌是画面里写汉字",
+   "confidence": "estimated",
+   "sources": [
+    "https://github.com/THUDM/CogView4"
+   ]
+  },
+  "glm-4.6v": {
+   "strengths": [
+    "多模态理解",
+    "GUI前端复刻",
+    "视频理解",
+    "工具调用",
+    "文档OCR"
+   ],
+   "summary": "看图写前端+看视频做分析, 视觉到行动的桥",
+   "confidence": "official",
+   "sources": [
+    "https://docs.z.ai/guides/vlm/glm-4.6v"
+   ]
+  },
+  "inclusionai/ling-3.1-flash": {
+   "strengths": [
+    "混合推理MoE",
+    "免费",
+    "开放权重",
+    "本地部署"
+   ],
+   "summary": "蚂蚁系开源MoE, 免费档里的推理担当",
+   "confidence": "official",
+   "sources": [
+    "https://openrouter.ai/models",
+    "https://hn.algolia.com/api/v1/search?query=inclusionAI%20Ling"
+   ]
+  },
+  "liquid/lfm-2.5": {
+   "strengths": [
+    "端侧部署",
+    "小模型高效",
+    "工具调用Agent",
+    "视觉变体"
+   ],
+   "summary": "手机笔记本都能跑的小钢炮, 主打Agent遍地跑",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=LFM2",
+    "https://www.liquid.ai"
+   ]
+  },
+  "apodex-1.1-mini": {
+   "strengths": [
+    "长程研究预测",
+    "Agentic",
+    "免费"
+   ],
+   "summary": "推理优先的小型研究Agent模型, 262K上下文免费",
+   "confidence": "official",
+   "sources": [
+    "https://openrouter.ai/models"
+   ]
+  },
+  "qwen3": {
+   "strengths": [
+    "混合思考",
+    "多语言",
+    "开放权重",
+    "代码Agent",
+    "本地部署"
+   ],
+   "summary": "开源全家桶, 想思考就思考, 本地部署甜蜜点",
+   "confidence": "official",
+   "sources": [
+    "https://qwenlm.github.io/blog/qwen3/",
+    "https://hn.algolia.com/api/v1/search?query=qwen3"
+   ]
+  },
+  "step-3.5": {
+   "strengths": [
+    "旗舰推理",
+    "Agent工具调用",
+    "多模态",
+    "Token效率"
+   ],
+   "summary": "阶跃旗舰推理线, 深度比肩闭源响应快",
+   "confidence": "official",
+   "sources": [
+    "https://platform.stepfun.com/docs/zh/guides/models/overview"
+   ]
+  },
+  "step-3": {
+   "strengths": [
+    "推理",
+    "低成本"
+   ],
+   "summary": "上一代推理模型, 官方文档已被3.5/3.7取代",
+   "confidence": "estimated",
+   "sources": [
+    "https://platform.stepfun.com/docs/zh/guides/models/overview"
+   ]
+  },
+  "minimax-m2": {
+   "strengths": [
+    "代码生成",
+    "Agent工作流",
+    "极致性价比",
+    "开放权重",
+    "长上下文"
+   ],
+   "summary": "为编码和Agent而生的开源劳模, 便宜到离谱",
+   "confidence": "official",
+   "sources": [
+    "https://platform.minimax.cn/docs/guides/models-intro",
+    "https://hn.algolia.com/api/v1/search?query=minimax%20m2"
+   ]
+  },
+  "abab": {
+   "strengths": [
+    "低成本中文通用"
+   ],
+   "summary": "MiniMax早期对话系列, 已被M系取代",
+   "confidence": "estimated",
+   "sources": [
+    "https://platform.minimax.cn/docs/guides/models-intro"
+   ]
+  },
+  "doubao-seed": {
+   "strengths": [
+    "中文写作",
+    "自适应思考",
+    "多模态",
+    "低成本走量"
+   ],
+   "summary": "字节系走量模型, 中文场景与成本控制是主场",
+   "confidence": "estimated",
+   "sources": [
+    "https://www.volcengine.com/product/doubao",
+    "https://seed.bytedance.com/en/"
+   ]
+  },
+  "doubao-1.6": {
+   "strengths": [
+    "中文写作",
+    "自适应思考",
+    "多模态",
+    "低成本走量"
+   ],
+   "summary": "豆包1.6代, 官方公开定位页未抓取到, 按系列定位类推",
+   "confidence": "estimated",
+   "sources": [
+    "https://www.volcengine.com/product/doubao"
+   ]
+  },
+  "gpt-5.6": {
+   "strengths": [
+    "通用旗舰",
+    "创意生成"
+   ],
+   "summary": "5.x末代综合旗舰, 现被GPT-6系接棒",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=claude%20fable"
+   ]
+  },
+  "claude-opus-5-5": {
+   "strengths": [
+    "Agentic编程",
+    "复杂推理",
+    "代码审查",
+    "研究级任务"
+   ],
+   "summary": "编程Agent天花板, 贵和话多是主要槽点",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=claude%20opus%205.5",
+    "https://platform.claude.com/docs/en/about-claude/models/overview"
+   ]
+  },
+  "claude-sonnet-5-5": {
+   "strengths": [
+    "代码生成",
+    "速度快",
+    "高性价比",
+    "Token效率"
+   ],
+   "summary": "智能榜第二、速度快三成的日常主力",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=claude%20sonnet%205.5"
+   ]
+  },
+  "claude-fable-5.1": {
+   "strengths": [
+    "数学推理",
+    "Agentic编程",
+    "创意生成"
+   ],
+   "summary": "relentlessly proactive的数学怪物, 隐形护栏有争议",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=claude%20fable"
+   ]
+  },
+  "grok-4.6": {
+   "strengths": [
+    "长上下文",
+    "通用对话"
+   ],
+   "summary": "4.7的前一代, 官方没有单独能力描述",
+   "confidence": "estimated",
+   "sources": [
+    "https://docs.x.ai/docs/models"
+   ]
+  },
+  "gemini-3-flash": {
+   "strengths": [
+    "极速低成本",
+    "前沿级性能",
+    "终端编程Agent",
+    "多模态"
+   ],
+   "summary": "花小钱办大事, 前沿性能打到白菜价",
+   "confidence": "official",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/models",
+    "https://hn.algolia.com/api/v1/search?query=gemini%203"
+   ]
+  },
+  "gemini-3-pro": {
+   "strengths": [
+    "视觉多模态",
+    "推理",
+    "长上下文"
+   ],
+   "summary": "3代Pro, 视觉理解是招牌, 已被3.1 Pro接棒",
+   "confidence": "community",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/models",
+    "https://hn.algolia.com/api/v1/search?query=gemini%203"
+   ]
+  },
+  "gemini-3.1": {
+   "strengths": [
+    "顶级推理",
+    "Agentic编程",
+    "复杂任务求解"
+   ],
+   "summary": "谷歌现役推理旗舰(预览), 难活重活都归它",
+   "confidence": "official",
+   "sources": [
+    "https://ai.google.dev/gemini-api/docs/models"
+   ]
+  },
+  "big-pickle": {
+   "strengths": [
+    "未找到公开定位描述"
+   ],
+   "summary": "zen匿名stealth模型, 上游与擅长方向均未公开",
+   "confidence": "estimated",
+   "sources": [
+    "https://opencode.ai/docs/zen/"
+   ]
+  },
+  "nemotron-3-ultra-free": {
+   "strengths": [
+    "Agentic推理",
+    "开放权重",
+    "MoE混合架构",
+    "高效推理"
+   ],
+   "summary": "英伟达开源旗舰, 混合架构专为Agent推理设计",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=nemotron%203",
+    "https://opencode.ai/docs/zen/"
+   ]
+  },
+  "ling-3.1-flash-free": {
+   "strengths": [
+    "混合推理MoE",
+    "免费",
+    "开放权重"
+   ],
+   "summary": "同OpenRouter的Ling 3.1 Flash, zen限免收集反馈",
+   "confidence": "official",
+   "sources": [
+    "https://openrouter.ai/models",
+    "https://opencode.ai/docs/zen/"
+   ]
+  },
+  "llama-4": {
+   "strengths": [
+    "原生多模态",
+    "开放权重",
+    "MoE",
+    "快速推理生态"
+   ],
+   "summary": "Meta多模态开源兽群, 刷榜争议让口碑打折",
+   "confidence": "community",
+   "sources": [
+    "https://hn.algolia.com/api/v1/search?query=llama%204",
+    "https://www.llama.com/models/llama-4/"
+   ]
+  },
+  "mistral-large": {
+   "strengths": [
+    "前沿推理",
+    "代码生成",
+    "Agentic",
+    "多语言",
+    "512K上下文"
+   ],
+   "summary": "Mistral旗舰Large 4, 推理/编程/Agent三线全能",
+   "confidence": "official",
+   "sources": [
+    "https://openrouter.ai/models",
+    "https://docs.mistral.ai/getting-started/models/models_overview/"
+   ]
+  },
+  "glm-flash": {
+   "strengths": [
+    "中文/代码/Agentic",
+    "便宜",
+    "极速",
+    "研判/小步"
+   ],
+   "summary": "智谱极速便宜档, 研判/小步/高频调用的首选",
+   "confidence": "official"
+  },
+  "glm-deep": {
+   "strengths": [
+    "中文/代码/Agentic",
+    "长上下文",
+    "复杂任务",
+    "强档"
+   ],
+   "summary": "智谱旗舰强档, 难任务/升级重试的主力",
+   "confidence": "official"
+  }
+ }
+}

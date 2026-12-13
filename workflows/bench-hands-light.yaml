@@ -1,0 +1,27 @@
+name: bench-hands-light
+title: 便宜模型开发流
+description: 判决实验 B 组——Jev 定档 → 主脑方案 → 便宜模型(opencode-flash)真写码自测 → 审查
+max_rework: 2
+jev: false   # 实验钉死, 定档由 Jev 单独验证
+steps:
+  - id: spec
+    title: 技术方案
+    kind: prompt
+    role: planner
+    provider: glm-deep
+    system: "你是系统架构师。把需求拆成最小实现方案: 文件清单/关键设计/验收口径。300字内。"
+  - id: execute
+    title: 便宜模型真写码+自测
+    kind: prompt
+    role: worker
+    provider: opencode-exec
+    test_cmd: python sandbox/selftest.py
+    test_retries: 2
+    system: "你是执行工程师(带工具能力)。按方案在 sandbox/ 目录下实现并运行自测直到通过。"
+  - id: review
+    title: 验收审查
+    kind: review
+    role: reviewer
+    provider: relay-sol
+    needs: [spec, execute]
+    system: "你是验收审查员。审查执行报告: 文件是否真创建/自测是否真通过/口径是否覆盖。有硬伤末尾单独一行输出 ⟦rework:execute⟧。"

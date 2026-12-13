@@ -1,0 +1,44 @@
+{
+  "tasks": [
+    {
+      "id": "tree",
+      "task": "核对计划树的依赖校验",
+      "needs": [],
+      "contract": {
+        "write_paths": [
+          "app/project_tree.py"
+        ]
+      }
+    },
+    {
+      "id": "service",
+      "task": "复核项目服务如何展开计划树",
+      "needs": [],
+      "contract": {
+        "write_paths": [
+          "app/projects.py"
+        ]
+      }
+    },
+    {
+      "id": "styles",
+      "task": "检查 Web 共用工具",
+      "needs": [],
+      "contract": {
+        "write_paths": [
+          "web/src/lib/utils.ts"
+        ]
+      }
+    },
+    {
+      "id": "routing",
+      "task": "检查项目路由证据的显示逻辑",
+      "needs": [],
+      "contract": {
+        "write_paths": [
+          "web/src/projects/ProjectRoutingEvidence.tsx"
+        ]
+      }
+    }
+  ]
+}

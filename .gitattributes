@@ -1,0 +1,2 @@
+# Keep published benchmark evidence byte-stable for its SHA-256 manifests.
+docs/benchmarks/** text eol=lf

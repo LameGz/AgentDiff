@@ -1,0 +1,351 @@
+[
+  {
+    "started": 1792368229.5185812,
+    "channel": "jev",
+    "url": "https://opencode.ai/zen/v1/systemone",
+    "model": "jev-1.13-free",
+    "finished": 1792368230.583016,
+    "status": 200,
+    "usage": {
+      "input_tokens": 1240,
+      "output_tokens": 39
+    },
+    "reported_cost": null,
+    "finish_reason": null
+  },
+  {
+    "started": 1792368230.5908968,
+    "channel": "api",
+    "url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    "model": "glm-5.3",
+    "finished": 1792368237.862327,
+    "status": 200,
+    "usage": {
+      "completion_tokens": 476,
+      "completion_tokens_details": {
+        "reasoning_tokens": 17
+      },
+      "prompt_tokens": 1371,
+      "prompt_tokens_details": {
+        "cached_tokens": 192
+      },
+      "total_tokens": 1847
+    },
+    "reported_cost": null,
+    "finish_reason": "stop"
+  },
+  {
+    "started": 1792368237.8636572,
+    "channel": "jev",
+    "url": "https://opencode.ai/zen/v1/systemone",
+    "model": "jev-1.13-free",
+    "finished": 1792368238.9193141,
+    "status": 200,
+    "usage": {
+      "input_tokens": 1189,
+      "output_tokens": 54
+    },
+    "reported_cost": null,
+    "finish_reason": null
+  },
+  {
+    "started": 1792368238.9208148,
+    "channel": "jev",
+    "url": "https://opencode.ai/zen/v1/systemone",
+    "model": "jev-1.13-free",
+    "finished": 1792368239.9253168,
+    "status": 200,
+    "usage": {
+      "input_tokens": 1073,
+      "output_tokens": 54
+    },
+    "reported_cost": null,
+    "finish_reason": null
+  },
+  {
+    "started": 1792368239.927061,
+    "channel": "jev",
+    "url": "https://opencode.ai/zen/v1/systemone",
+    "model": "jev-1.13-free",
+    "finished": 1792368240.9849415,
+    "status": 200,
+    "usage": {
+      "input_tokens": 1183,
+      "output_tokens": 54
+    },
+    "reported_cost": null,
+    "finish_reason": null
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 6729,
+      "input": 6671,
+      "output": 58,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 0
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 7925,
+      "input": 2964,
+      "output": 481,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 4480
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 25456,
+      "input": 17264,
+      "output": 0,
+      "reasoning": 8192,
+      "cache": {
+        "write": 0,
+        "read": 0
+      }
+    },
+    "reported_cost": 0,
+    "reason": "length",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 33203,
+      "input": 9164,
+      "output": 266,
+      "reasoning": 7453,
+      "cache": {
+        "write": 0,
+        "read": 16320
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 33929,
+      "input": 8187,
+      "output": 705,
+      "reasoning": 13,
+      "cache": {
+        "write": 0,
+        "read": 25024
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 34068,
+      "input": 1297,
+      "output": 116,
+      "reasoning": 15,
+      "cache": {
+        "write": 0,
+        "read": 32640
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 34332,
+      "input": 348,
+      "output": 256,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 33728
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 35429,
+      "input": 612,
+      "output": 1089,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 33728
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 41186,
+      "input": 1709,
+      "output": 5731,
+      "reasoning": 18,
+      "cache": {
+        "write": 0,
+        "read": 33728
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 41388,
+      "input": 6386,
+      "output": 142,
+      "reasoning": 44,
+      "cache": {
+        "write": 0,
+        "read": 34816
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 41556,
+      "input": 1140,
+      "output": 160,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 40256
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 41669,
+      "input": 225,
+      "output": 100,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 41344
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 49844,
+      "input": 3393,
+      "output": 1585,
+      "reasoning": 3522,
+      "cache": {
+        "write": 0,
+        "read": 41344
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 50015,
+      "input": 5262,
+      "output": 134,
+      "reasoning": 11,
+      "cache": {
+        "write": 0,
+        "read": 44608
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 52272,
+      "input": 2901,
+      "output": 197,
+      "reasoning": 214,
+      "cache": {
+        "write": 0,
+        "read": 48960
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "opencode/glm-5.3-flash-free",
+    "usage": {
+      "total": 52363,
+      "input": 1144,
+      "output": 83,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 51136
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "8f9eb129b75d486d8687161436b9fd26.meta"
+  }
+]

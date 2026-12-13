@@ -1,0 +1,169 @@
+{
+  "id": "6d25cfe67bac438cb843d9f93cb0c635",
+  "title": "Benchmark 精确对账与事件幂等",
+  "workspace": "<workspace>\\work\\benchmarks-20261019\\workspaces\\pooled\\ledger",
+  "revision": 1,
+  "requirements": [
+    "使用 Python 3.12 标准库，真实写盘，不安装依赖、不联网、不提交Git。\n只能修改当前工作区。交付 README 与可执行的 unittest 测试；不要创建运行数据库、缓存、二进制文件或依赖锁文件在工作区。\n不要修改 smoke.py。完成后运行 python smoke.py 和你自己的测试。调用方另有独立验收。\n实现工作包按需求自行拆解，最多三个；阅读、测试并入实现包，不要创建独立审查包，平台自动审查。\n实现 invoice_core.py 中 reconcile_events(events)。输入必须是 list，否则 TypeError。\n每个元素必须是 dict，包含 id/account/amount 三个必填字段，可有额外字段；id/account 是非空 str，保留首尾空格，不做规范化。\namount 必须是 str 且满足 ASCII 正则 [+-]?[0-9]+(?:\\.[0-9]{1,2})?，不允许空白、指数、小数点无小数、NaN/Infinity 或 Unicode 数字。\n用 Decimal 精确累计（不受默认 precision=28 限制，支持 80 位整数）。参数/字段类型错误 TypeError，缺字段或值非法 ValueError。\n相同 id、相同 account 与数值相等的 amount 是重复事件，只计一次；amount 的文本格式可不同。相同 id 但内容不同 ValueError。\n输出 {\"balances\":{account:两位小数字符串},\"applied\":首次事件数量,\"duplicates\":重复事件数量}。\nbalances 按 account 字典序插入；零余额必须是 \"0.00\"，不是负零。不修改输入对象。空输入输出空余额与两个0。"
+  ],
+  "messages": [],
+  "test_commands": [
+    [
+      "<user-home>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+      "smoke.py"
+    ]
+  ],
+  "runs": [
+    {
+      "run_id": "20261019T074145-e038e8",
+      "revision": 1,
+      "status": "completed"
+    }
+  ],
+  "turns": [
+    {
+      "id": "turn-req-1",
+      "request_id": null,
+      "kind": "change",
+      "text": "使用 Python 3.12 标准库，真实写盘，不安装依赖、不联网、不提交Git。\n只能修改当前工作区。交付 README 与可执行的 unittest 测试；不要创建运行数据库、缓存、二进制文件或依赖锁文件在工作区。\n不要修改 smoke.py。完成后运行 python smoke.py 和你自己的测试。调用方另有独立验收。\n实现工作包按需求自行拆解，最多三个；阅读、测试并入实现包，不要创建独立审查包，平台自动审查。\n实现 invoice_core.py 中 reconcile_events(events)。输入必须是 list，否则 TypeError。\n每个元素必须是 dict，包含 id/account/amount 三个必填字段，可有额外字段；id/account 是非空 str，保留首尾空格，不做规范化。\namount 必须是 str 且满足 ASCII 正则 [+-]?[0-9]+(?:\\.[0-9]{1,2})?，不允许空白、指数、小数点无小数、NaN/Infinity 或 Unicode 数字。\n用 Decimal 精确累计（不受默认 precision=28 限制，支持 80 位整数）。参数/字段类型错误 TypeError，缺字段或值非法 ValueError。\n相同 id、相同 account 与数值相等的 amount 是重复事件，只计一次；amount 的文本格式可不同。相同 id 但内容不同 ValueError。\n输出 {\"balances\":{account:两位小数字符串},\"applied\":首次事件数量,\"duplicates\":重复事件数量}。\nbalances 按 account 字典序插入；零余额必须是 \"0.00\"，不是负零。不修改输入对象。空输入输出空余额与两个0。",
+      "revision": 1,
+      "run_id": "20261019T074145-e038e8",
+      "status": "completed",
+      "answer": null,
+      "error": null,
+      "evidence_refs": [],
+      "ts": 1792366905.792
+    }
+  ],
+  "history": [
+    {
+      "revision": 1,
+      "attempts": [
+        {
+          "run_id": "20261019T074145-e038e8",
+          "status": "completed",
+          "acceptance": {
+            "status": "accepted",
+            "revision": 1,
+            "ts": 1792367102.883,
+            "checks": [
+              {
+                "argv": [
+                  "<user-home>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+                  "smoke.py"
+                ],
+                "ok": true,
+                "returncode": 0,
+                "output": "smoke passed"
+              }
+            ],
+            "changed": [
+              "README.md",
+              "invoice_core.py",
+              "test_invoice_core.py"
+            ],
+            "removed": [],
+            "reason": "",
+            "baseline_digest": "e1bf09daf33197eece3bb5010c84727cb2a9209ebcf2d7ea785c721a90e20d7a",
+            "coverage": {
+              "complete": true,
+              "scanned": 5
+            },
+            "files": {
+              "AGENTS.md": "aa54dd21879997f779208af768ad4c6e54b2cd9d9f6e2bc27740faf4f106877d",
+              "invoice_core.py": "0a73cffaba9c175aa440d3dab68503e3990b455963d91ad13d4acdd849b2f173",
+              "README.md": "215449ebc3ef383a8b22a014c30ae84af1683e3c406a8406879e9773de19da1c",
+              "smoke.py": "42df1503b0fa17ab1a4b8ab462802eaf3b908dc7cd346876c77bd16f5ad86bf8",
+              "test_invoice_core.py": "5f7d3fcb7d756701e747b2cff633c6e7f2a337a53fef78de6764645238a5904a"
+            }
+          },
+          "planning": {
+            "mode": "first_build",
+            "change_summary": "",
+            "affected_paths": []
+          },
+          "reused_tasks": []
+        }
+      ],
+      "requirement_refs": [
+        "req-1"
+      ],
+      "requirement": "使用 Python 3.12 标准库，真实写盘，不安装依赖、不联网、不提交Git。\n只能修改当前工作区。交付 README 与可执行的 unittest 测试；不要创建运行数据库、缓存、二进制文件或依赖锁文件在工作区。\n不要修改 smoke.py。完成后运行 python smoke.py 和你自己的测试。调用方另有独立验收。\n实现工作包按需求自行拆解，最多三个；阅读、测试并入实现包，不要创建独立审查包，平台自动审查。\n实现 invoice_core.py 中 reconcile_events(events)。输入必须是 list，否则 TypeError。\n每个元素必须是 dict，包含 id/account/amount 三个必填字段，可有额外字段；id/account 是非空 str，保留首尾空格，不做规范化。\namount 必须是 str 且满足 ASCII 正则 [+-]?[0-9]+(?:\\.[0-9]{1,2})?，不允许空白、指数、小数点无小数、NaN/Infinity 或 Unicode 数字。\n用 Decimal 精确累计（不受默认 precision=28 限制，支持 80 位整数）。参数/字段类型错误 TypeError，缺字段或值非法 ValueError。\n相同 id、相同 account 与数值相等的 amount 是重复事件，只计一次；amount 的文本格式可不同。相同 id 但内容不同 ValueError。\n输出 {\"balances\":{account:两位小数字符串},\"applied\":首次事件数量,\"duplicates\":重复事件数量}。\nbalances 按 account 字典序插入；零余额必须是 \"0.00\"，不是负零。不修改输入对象。空输入输出空余额与两个0。",
+      "delivery": {
+        "run_id": "20261019T074145-e038e8",
+        "revision": 1,
+        "checks": [
+          {
+            "argv": [
+              "<user-home>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+              "smoke.py"
+            ],
+            "ok": true,
+            "returncode": 0,
+            "output": "smoke passed"
+          }
+        ],
+        "files": {
+          "AGENTS.md": "aa54dd21879997f779208af768ad4c6e54b2cd9d9f6e2bc27740faf4f106877d",
+          "invoice_core.py": "0a73cffaba9c175aa440d3dab68503e3990b455963d91ad13d4acdd849b2f173",
+          "README.md": "215449ebc3ef383a8b22a014c30ae84af1683e3c406a8406879e9773de19da1c",
+          "smoke.py": "42df1503b0fa17ab1a4b8ab462802eaf3b908dc7cd346876c77bd16f5ad86bf8",
+          "test_invoice_core.py": "5f7d3fcb7d756701e747b2cff633c6e7f2a337a53fef78de6764645238a5904a"
+        },
+        "changed": [
+          "README.md",
+          "invoice_core.py",
+          "test_invoice_core.py"
+        ],
+        "removed": [],
+        "reason": "",
+        "summary": "revision 1 accepted via 20261019T074145-e038e8",
+        "ts": 1792367102.883
+      }
+    }
+  ],
+  "planning": {
+    "mode": "first_build",
+    "change_summary": "",
+    "affected_paths": [],
+    "run": "20261019T074145-e038e8",
+    "reused_tasks": []
+  },
+  "status": "accepted",
+  "acceptance": {
+    "status": "accepted",
+    "run_id": "20261019T074145-e038e8",
+    "revision": 1,
+    "ts": 1792367102.883,
+    "checks": [
+      {
+        "argv": [
+          "<user-home>\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+          "smoke.py"
+        ],
+        "ok": true,
+        "returncode": 0,
+        "output": "smoke passed"
+      }
+    ],
+    "files": {
+      "AGENTS.md": "aa54dd21879997f779208af768ad4c6e54b2cd9d9f6e2bc27740faf4f106877d",
+      "invoice_core.py": "0a73cffaba9c175aa440d3dab68503e3990b455963d91ad13d4acdd849b2f173",
+      "README.md": "215449ebc3ef383a8b22a014c30ae84af1683e3c406a8406879e9773de19da1c",
+      "smoke.py": "42df1503b0fa17ab1a4b8ab462802eaf3b908dc7cd346876c77bd16f5ad86bf8",
+      "test_invoice_core.py": "5f7d3fcb7d756701e747b2cff633c6e7f2a337a53fef78de6764645238a5904a"
+    },
+    "changed": [
+      "README.md",
+      "invoice_core.py",
+      "test_invoice_core.py"
+    ],
+    "removed": [],
+    "baseline_digest": "e1bf09daf33197eece3bb5010c84727cb2a9209ebcf2d7ea785c721a90e20d7a",
+    "reason": "",
+    "coverage": {
+      "complete": true,
+      "scanned": 5
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "captured_at": 1792367933.8649423,
+  "run_id": "20261019T075319-0500d0",
+  "files": {
+    "AGENTS.md": "aa54dd21879997f779208af768ad4c6e54b2cd9d9f6e2bc27740faf4f106877d",
+    "README.md": "18df22168470fd7c5ade03b1b3ff0662d1e53551c80988992267e65fc14eb4db",
+    "smoke.py": "42232cfc047678df2f61a2a2a552b7ebdb4568d5f3c41cefaed4c70b9c8177b3",
+    "test_warehouse.py": "f67bef9486d74c4502de49a976a594819bd9f7d762aa92ca08260e8a99fffaec",
+    "warehouse/service.py": "24f750933ea9500580b81ddfdbe6dc8afa2946934eab5fac296c7ce611148312",
+    "warehouse/store.py": "a59647df76fdf988dc1f7957527306496f782c5682447cf1a458d5393e7277a8",
+    "warehouse/__init__.py": "2d5d53cf915f5a2c8d6f83237fff45634890c1ce50a40a41b2ffd7efb47e4d8f",
+    "warehouse/__main__.py": "9e792e6cd1524e3af969d1390098b04d804d285f84492cb5fd53b5d40daf1f62"
+  },
+  "redaction_note": "files hashes refer to original capture; publication_files hashes refer to scrubbed LF-normalized public files.",
+  "publication_files": {
+    "AGENTS.md": "29bf60c2f5cc40cde1ba2a591f59b673c4508295bf0a44d6a3fcd4466fd220ad",
+    "README.md": "18df22168470fd7c5ade03b1b3ff0662d1e53551c80988992267e65fc14eb4db",
+    "smoke.py": "3c1f80f19a80d8ab22b209579b9e124476e2d2dc17552b6d0e7f0916fb2d2ec4",
+    "test_warehouse.py": "f67bef9486d74c4502de49a976a594819bd9f7d762aa92ca08260e8a99fffaec",
+    "warehouse/service.py": "24f750933ea9500580b81ddfdbe6dc8afa2946934eab5fac296c7ce611148312",
+    "warehouse/store.py": "a59647df76fdf988dc1f7957527306496f782c5682447cf1a458d5393e7277a8",
+    "warehouse/__init__.py": "2d5d53cf915f5a2c8d6f83237fff45634890c1ce50a40a41b2ffd7efb47e4d8f",
+    "warehouse/__main__.py": "9e792e6cd1524e3af969d1390098b04d804d285f84492cb5fd53b5d40daf1f62"
+  }
+}

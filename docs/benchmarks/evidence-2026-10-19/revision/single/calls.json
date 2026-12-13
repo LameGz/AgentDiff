@@ -1,0 +1,393 @@
+[
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 7485,
+      "input": 1582,
+      "output": 66,
+      "reasoning": 13,
+      "cache": {
+        "write": 0,
+        "read": 5824
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 8588,
+      "input": 887,
+      "output": 312,
+      "reasoning": 29,
+      "cache": {
+        "write": 0,
+        "read": 7360
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 16332,
+      "input": 4904,
+      "output": 150,
+      "reasoning": 3086,
+      "cache": {
+        "write": 0,
+        "read": 8192
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 29216,
+      "input": 10447,
+      "output": 240,
+      "reasoning": 5473,
+      "cache": {
+        "write": 0,
+        "read": 13056
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 29457,
+      "input": 5736,
+      "output": 233,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 23488
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 30043,
+      "input": 281,
+      "output": 578,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 29184
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 30249,
+      "input": 611,
+      "output": 171,
+      "reasoning": 27,
+      "cache": {
+        "write": 0,
+        "read": 29440
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 30600,
+      "input": 241,
+      "output": 343,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 30016
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 31836,
+      "input": 400,
+      "output": 1228,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 30208
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 36431,
+      "input": 1252,
+      "output": 4543,
+      "reasoning": 44,
+      "cache": {
+        "write": 0,
+        "read": 30592
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 36792,
+      "input": 4631,
+      "output": 255,
+      "reasoning": 98,
+      "cache": {
+        "write": 0,
+        "read": 31808
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 37090,
+      "input": 384,
+      "output": 290,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 36416
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 37800,
+      "input": 362,
+      "output": 702,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 36736
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 37995,
+      "input": 752,
+      "output": 187,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 37056
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 38158,
+      "input": 243,
+      "output": 98,
+      "reasoning": 57,
+      "cache": {
+        "write": 0,
+        "read": 37760
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 38258,
+      "input": 214,
+      "output": 92,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 37952
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 38457,
+      "input": 218,
+      "output": 80,
+      "reasoning": 15,
+      "cache": {
+        "write": 0,
+        "read": 38144
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 40793,
+      "input": 2294,
+      "output": 130,
+      "reasoning": 33,
+      "cache": {
+        "write": 0,
+        "read": 38336
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 40879,
+      "input": 225,
+      "output": 78,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 40576
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 41277,
+      "input": 136,
+      "output": 252,
+      "reasoning": 121,
+      "cache": {
+        "write": 0,
+        "read": 40768
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 41422,
+      "input": 416,
+      "output": 110,
+      "reasoning": 0,
+      "cache": {
+        "write": 0,
+        "read": 40896
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 41709,
+      "input": 246,
+      "output": 159,
+      "reasoning": 24,
+      "cache": {
+        "write": 0,
+        "read": 41280
+      }
+    },
+    "reported_cost": 0,
+    "reason": "tool-calls",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  },
+  {
+    "channel": "cli",
+    "model": "bigmodel/glm-5.3",
+    "usage": {
+      "total": 42254,
+      "input": 301,
+      "output": 373,
+      "reasoning": 108,
+      "cache": {
+        "write": 0,
+        "read": 41472
+      }
+    },
+    "reported_cost": 0,
+    "reason": "stop",
+    "trace": "d81ed8d098f7438d8657d266848ae5ce.meta"
+  }
+]
