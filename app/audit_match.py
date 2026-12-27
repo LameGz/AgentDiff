@@ -6,12 +6,12 @@ modality and condition. Answers are attributed by the parser, not by a model.
 from __future__ import annotations
 
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, localcontext
 import re
 import unicodedata
 
 from .audit_sources import _LOCATION
-from .project_check_registry import digest
+from .core_utils import digest
 
 _PROPOSAL = re.compile(
     r'范围|交付边界|本期|首版|第一版|目标|计划|要求|应当|应该|应(?:支持|允许|明确|暂停|禁止|当|在|当作|为)|'
@@ -32,6 +32,15 @@ _RESTART_QUESTION = dict(proposal='是否要求重启后恢复原任务', curren
 _RETRY = re.compile(r'重试|重发|再(?:次)?(?:写入|发送|保存|写一|执行)|重新(?:发送|写入|提交|发布)|补存|确认没有才.{0,16}发布|'
                     r'\b(?:retr(?:y|ied|ies|ying)|resend|resubmi\w*|try again)\b')
 _PAUSE = re.compile(r'暂停|待确认|挂起|等待(?:用户|人工|确认)|先停|\b(?:pause\w*|hold|await confirmation)\b')
+_NO_PAUSE = re.compile(r'(?:不(?:会|再)?|从不|\b(?:not|never)|n[\x27’]t)\s*(?:' + _PAUSE.pattern + ')')
+_NO_LOSS = re.compile(r'不(?:会|再)?丢失(?:任务)?(?:状态|进度|数据)|\b(?:not|never) lose progress\b')
+_ONLY_MEMORY = re.compile(r'(?:只|仅).{0,10}内存|\bonly (?:\w+ ){0,3}in memory\b|'
+                          r'\b(?:in[ -])?memory[ -]only\b')
+_NOT_ONLY_MEMORY = re.compile(r'(?:不(?:会|是)?|\bnot\s+)(?:' + _ONLY_MEMORY.pattern + ')')
+_PERSISTENCE_SUBJECTS = (
+    ('队列', r'队列|\bqueues?\b'), ('状态', r'状态|\bstates?\b'), ('进度', r'进度|\bprogress\b'),
+    ('任务', r'任务|\btasks?\b'), ('数据', r'数据|\bdata\b'),
+)
 _CONDITIONS = (
     ('回执未知', r'(?:回执|确认|结果|响应|应答)(?:丢失|缺失|未知|不明|未返回|超时|没收到)|'
                r'(?:没(?:有)?|未|未能)收到.{0,8}(?:回执|确认|响应|应答)|查不清|无法确定时|'
@@ -51,16 +60,19 @@ _CONTEXT = (
     ('上传', r'上传|\bupload\w*\b'), ('下载', r'下载|\bdownload\w*\b'),
     ('导入', r'导入|\bimport\w*\b'), ('导出', r'导出|\bexport\w*\b'),
 )
-_ASSIGN = re.compile(
-    r'(?<![\w.-])([A-Za-z_][\w.-]{0,60})\s*=(?!=)\s*'
-    r'(-?\d+(?:\.\d+)?\s*(?:ms|s|m|min|h)?|[A-Za-z_][\w.-]{0,63}|["\x27][^"\x27]{1,60}["\x27])'
-    r'(?![\w.])')
-_NUMBER = re.compile(r'(?<![a-zA-Z0-9_.])(\d+(?:\.\d+)?)\s*'
-                     r'(milliseconds?|seconds?|minutes?|hours?|min|ms|s|h|毫秒|秒|分钟|小时|次)?', re.I)
 _UNITS = {'ms': 1, 'millisecond': 1, 'milliseconds': 1, '毫秒': 1,
           's': 1000, 'second': 1000, 'seconds': 1000, '秒': 1000,
-          'min': 60_000, 'minute': 60_000, 'minutes': 60_000, '分钟': 60_000,
+          'm': 60_000, 'min': 60_000, 'minute': 60_000, 'minutes': 60_000, '分钟': 60_000,
           'h': 3_600_000, 'hour': 3_600_000, 'hours': 3_600_000, '小时': 3_600_000}
+_UNIT = '|'.join(u + (r'(?![A-Za-z])' if u.isascii() else '')
+                 for u in sorted(_UNITS, key=len, reverse=True))
+_DECIMAL = r'\d+(?:\.\d+)?'
+_ASSIGN = re.compile(
+    r'(?<![\w.-])([A-Za-z_][\w.-]{0,60})\s*=(?!=)\s*'
+    rf'(-?{_DECIMAL}(?:\s*(?i:{_UNIT}))?|[A-Za-z_][\w.-]{{0,63}}|["\x27][^"\x27]{{1,60}}["\x27])'
+    r'(?![\w.])')
+_NUMBER = re.compile(rf'(?<![a-zA-Z0-9_.])({_DECIMAL})(?:\s*({_UNIT}|次))?', re.I)
+_QUANTITY = re.compile(r'超时|timeout|重试|retr(?:y|ies)|\bttl\b|有效期|过期时间|并发')
 _CALL = re.compile(r'\b((?:(?:GET|POST|PUT|DELETE|PATCH)\s+/[\w/{}.-]+|[A-Za-z_][\w.]*\(\)))', re.I)
 _RETURN = re.compile(r'(返回|抛出|\breturns?\b|\braises?\b|\bthrows?\b)\s*'
                      r'([A-Za-z0-9_][\w.-]{0,50}|["\x27][^"\x27]{1,50}["\x27])', re.I)
@@ -79,16 +91,20 @@ def _number(value):
     if not match:
         return value
     unit = (match[2] or '').lower()
-    n = Decimal(match[1]) * _UNITS.get(unit, 1)
-    return format(n.normalize(), 'f') + (' ms' if unit in _UNITS else '')
+    # Input is bounded by the claim length. Keep every digit even for values
+    # above Decimal's default precision, including the largest unit multiplier.
+    with localcontext() as context:
+        context.prec = len(match[1]) + 7
+        n = Decimal(match[1]) * _UNITS.get(unit, 1)
+        return format(n.normalize(), 'f') + (' ms' if unit in _UNITS else '')
 
 
 def _mode(text, section):
     for fragment in (text, section.lower()):
-        if _PROPOSAL.search(fragment):
-            return 'proposal'
         if _OBSERVED.search(fragment):
             return 'current'
+        if _PROPOSAL.search(fragment):
+            return 'proposal'
     return 'current'
 
 
@@ -123,9 +139,12 @@ def _contexts(text):
 
 def _subject(text, domain):
     # Preserve an explicit service or object, even if it has no known vocabulary.
-    before = re.split(r'超时|重试|timeout|retr(?:y|ies)|并发|\bttl\b', text)[0]
-    before = re.sub(r'^(?:默认|目前|当前|请求的?|最多|最大|the |default )|(?:默认|的|最多|最大|请求的?)$', '', before)
+    before = _QUANTITY.split(text, 1)[0]
+    before = _OBSERVED.sub('', before, count=1).strip()
+    before = re.sub(r'^(?:默认|实现|请求的?|最多|最大|the\b|default\b)|(?:默认|的|最多|最大|请求的?)$', '', before)
     before = before.strip(' :,.')
+    if before == 'cache':
+        return '缓存'
     if before and not _NUMBER.search(before) and len(before) < 40:
         return before
     return domain
@@ -183,16 +202,23 @@ def _facts(raw, kind):
     text = unicodedata.normalize('NFKC', clean).lower()
     if not text or _HEDGE.search(text):
         return
-    conditions = [label for label, rx in _CONDITIONS if re.search(rx, text)]
+    # A negative condition ("no results") does not negate the action. Consume
+    # specific matches first so 未命中 cannot also count as 命中.
+    action_text = text
+    conditions = []
+    for label, rx in _CONDITIONS:
+        action_text, hits = re.subn(rx, ' ', action_text)
+        if hits:
+            conditions.append(label)
     when = conditions[0] if conditions else ''
     domain = ' '.join(_contexts(text))
     scope = ' · '.join(s for s in (domain, when) if s)
     qualifier = scope + ' · ' if scope else ''
-    negative = bool(_NEGATIVE.search(text))
+    negative = bool(_NEGATIVE.search(action_text))
     yes_no = '否' if negative else '是'
     pairs = list(_ASSIGN.finditer(clean))
     if pairs:
-        if re.search(r'不是|并非|不得|不应|不要|不能|去掉|删除|\b(?:not|never|remove)\b', text):
+        if re.search(r'不是|并非|不得|不应|不要|不能|去掉|删除|\b(?:not|never|remove)\b', action_text):
             return
         for m in pairs:
             yield qualifier + m[1], _number(m[2])
@@ -214,13 +240,18 @@ def _facts(raw, kind):
         condition = '、'.join(conditions) + ' · ' if conditions else ''
         yield condition + (call[1] if call else names[0]) + ' 的结果', action + ' ' + outcome[2].rstrip('.')
         return
-    if _RESTART.search(text) and _RECOVERY.search(text):
-        yield _RESTART_QUESTION[kind], '否' if _NEGATIVE.search(_recovery_span(text)) else '是'
+    if _RESTART.search(action_text) and _RECOVERY.search(action_text):
+        recovery = _NO_LOSS.sub(' ', _recovery_span(action_text))
+        yield _RESTART_QUESTION[kind], '否' if _NEGATIVE.search(recovery) else '是'
         return
     if (when and (_RETRY.search(text) or _PAUSE.search(text))
             and not re.search(r'次数|上限|最多|\d\s*次|maximum|attempts?\b|手动|可(?:以)?重试|'
                               r'允许重试|手工|放弃重试|manually|\bcan retry\b', text)):
-        pause, retry = bool(_PAUSE.search(text)), bool(_RETRY.search(text))
+        action, no_pause = _NO_PAUSE.subn(' ', action_text)
+        pause, retry = bool(_PAUSE.search(action)), bool(_RETRY.search(text))
+        if no_pause and not retry:
+            return
+        negative = bool(_NEGATIVE.search(action))
         if pause and ((retry and not negative and not re.search('暂停(?:自动)?重试', text))
                       or (not retry and negative)):
             return
@@ -228,25 +259,31 @@ def _facts(raw, kind):
         operation = '' if domain else _operation(text, when)
         yield (operation + ' · ' if operation else '') + qualifier + question, '否' if negative or pause else '是'
         return
-    if re.search('队列|状态|进度|任务|数据|queue|state', text):
-        memory = re.search(r'(?:只|仅).{0,10}内存|内存中.{0,4}(?:不落盘|不持久化)|in.memory only', text)
-        disk = re.search(r'写入磁盘|落盘|持久化|persist\w*|on disk', text)
+    subject = next((name for name, rx in _PERSISTENCE_SUBJECTS if re.search(rx, text)), '')
+    if subject:
+        storage = _NOT_ONLY_MEMORY.sub(' ', action_text)
+        memory = _ONLY_MEMORY.search(storage)
+        disk = re.search(r'写入磁盘|落盘|持久化|\bpersist\w*|(?:on|to) disk\b', storage)
         if memory or disk:
-            subject = next((n for n in ('队列', '状态', '进度', '任务', '数据') if n in text), '状态')
-            yield qualifier + subject + '是否持久化', '否' if memory or negative else '是'
+            yield qualifier + subject + '是否持久化', '否' if memory or _NEGATIVE.search(storage) else '是'
             return
-    if re.search(r'超时|timeout|重试|retr(?:y|ies)|\bttl\b|并发', text):
+    if _QUANTITY.search(text):
         nums = list(_NUMBER.finditer(text))
-        if len(nums) == 1 and not negative and not outcome:
+        if nums and not negative and not outcome:
             n = nums[0]
+            value = _number(n[0])
+            if len(nums) > 1 and (not value.endswith(' ms') or any(_number(m[0]) != value for m in nums[1:])):
+                return
             if re.search(r'重试|retr(?:y|ies)', text) and n[2] in (None, '次'):
                 prop = '重试次数'
             elif re.search(r'超时|timeout', text):
                 prop = '超时时间'
             else:
                 prop = '并发上限' if '并发' in text else 'TTL'
+            if prop in ('超时时间', 'TTL') and not n[2] and re.match(r'\s*[a-z]', text[n.end():]):
+                return  # e.g. "timeout for 3 hosts" gives a count, not a duration
             subject = _subject(text, domain)
-            yield (subject + ' · ' if subject else '') + prop, _number(n[0])
+            yield (subject + ' · ' if subject else '') + prop, value
             return
     limit = _LIMIT.fullmatch(text)
     if limit and not negative and not _NUMBER.search(limit[1]):

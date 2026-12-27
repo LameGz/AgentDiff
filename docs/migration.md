@@ -27,10 +27,9 @@ python examples/audit_demo.py --html ../audit.html
 | 命令行安装的数据目录 | Windows 的 `%APPDATA%/agentdiff` 或其他平台的 `~/.agentdiff` | 如果还没有新目录，会沿用原来的 `agent-tree` 或 `.agent-tree` 目录 |
 | 个人计划与审计 | 当前工作区 Git 目录下的 `agentdiff/team/` | 新目录尚不存在时沿用原来的 `agent-tree/team/` |
 | 共享计划与报告 | `TEAM/plan.json`、`TEAM/updates/` 和 `TEAM/audits/` | 无需改文件。`team refresh` 接受旧版生成且内容校验通过的快照，仍会保护手动修改 |
-| 技能与工作台 | [skills/agentdiff/SKILL.md](../skills/agentdiff/SKILL.md)、`agentdiff serve` | 更新指向原源码目录的客户端路径后再启动 |
-| Docker Compose | 服务名为 `agentdiff`，工作台默认端口 18096 | 切换前先停用占用同一端口的旧服务，按需继续挂载原有数据目录 |
+| 技能与 MCP 接入 | [skills/agentdiff/SKILL.md](../skills/agentdiff/SKILL.md)、`agentdiff mcp` | 纯本地 stdio 进程，仅暴露 `agentdiff_team` 与 `agentdiff_handoff`，不再启动 HTTP 服务 |
 
-如果新旧环境变量同时存在，`AGENTDIFF_*` 优先。`AGENTDIFF_HOME` 可指定安装模式下的个人目录。工具不会自动复制或合并两处数据。使用源码模式时，配置和工作台数据默认仍在各自的源码目录。如需复用，可明确设置 `AGENTDIFF_DATA` 和 `AGENTDIFF_CONFIG`。保持密钥和个人资料私有，不要把这些内容写入协作文件。
+如果新旧环境变量同时存在，`AGENTDIFF_*` 优先。`AGENTDIFF_HOME` 可指定安装模式下的个人目录。工具不会自动复制或合并两处数据。若使用 CLI 的 `--provider` 语义分组，可通过 `AGENTDIFF_PROVIDERS`（或 `AGENTDIFF_CONFIG`）指定 JSON 格式的只读 API 配置文件。保持密钥和个人资料私有，不要把这些内容写入协作文件。
 
 ## 自己维护的业务项目
 

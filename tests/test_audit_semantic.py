@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from app import audit_semantic, audit_sources, router
+from app import audit_semantic, audit_sources, semantic_provider
 
 
 @pytest.fixture
@@ -76,17 +76,17 @@ def test_hallucinations_are_not_rendered_as_team_positions(data, fault):
 
 def test_explicit_provider_only_and_no_automatic_fallback(data, monkeypatch):
     _, _, packet, output = data
-    api = router.Provider('chosen', 'https://example.invalid', 'dummy', 'review-model')
-    shell = router.Provider('shell', '', '', '', kind='cli', cmd='not-a-reviewer')
-    monkeypatch.setattr(router, 'load_providers', lambda *args: {'chosen': api, 'shell': shell})
+    api = semantic_provider.ApiProvider('chosen', 'https://example.invalid', 'dummy', 'review-model')
+    shell = semantic_provider.ApiProvider('shell', api.base_url, 'dummy', api.model, kind='cli')
+    monkeypatch.setattr(semantic_provider, 'load_providers', lambda *args: {'chosen': api, 'shell': shell})
     calls = []
 
-    def fake(self, provider, system, prompt, on_event=None):
+    def fake(provider, system, prompt):
         assert provider is api and 'quote' in system
         assert '林岚' not in prompt and 'Guest passes' in prompt
         calls.append(provider.name)
         return json.dumps(output)
-    monkeypatch.setattr(router.Router, 'call', fake)
+    monkeypatch.setattr(semantic_provider, 'call_api', fake)
     for name in ('shell', 'not-configured'):
         with pytest.raises(ValueError):
             audit_semantic.request(packet, name)
@@ -97,12 +97,37 @@ def test_explicit_provider_only_and_no_automatic_fallback(data, monkeypatch):
 
 def test_provider_failure_never_echoes_context_or_returns_empty_consensus(data, monkeypatch):
     _, _, packet, _ = data
-    api = router.Provider('chosen', 'https://example.invalid', 'dummy', 'review-model')
-    monkeypatch.setattr(router, 'load_providers', lambda *args: {'chosen': api})
+    api = semantic_provider.ApiProvider('chosen', 'https://example.invalid', 'dummy', 'review-model')
+    monkeypatch.setattr(semantic_provider, 'load_providers', lambda *args: {'chosen': api})
 
     def fake(*args, **kwargs):
         raise RuntimeError('private failure text')
-    monkeypatch.setattr(router.Router, 'call', fake)
+    monkeypatch.setattr(semantic_provider, 'call_api', fake)
     with pytest.raises(ValueError) as err:
         audit_semantic.request(packet, 'chosen')
     assert 'private failure' not in str(err.value)
+
+
+def test_invalid_provider_configuration_is_not_echoed(data, monkeypatch):
+    _, _, packet, _ = data
+
+    def invalid():
+        raise ValueError('sensitive provider configuration')
+
+    monkeypatch.setattr(semantic_provider, 'load_providers', invalid)
+    with pytest.raises(ValueError) as exc:
+        audit_semantic.request(packet, 'chosen')
+    assert 'sensitive provider configuration' not in str(exc.value)
+
+
+@pytest.mark.parametrize('answer', ['{"snapshot":"first","snapshot":"last","topics":[]}',
+                                    'private model output', 'x' * (256 * 1024 + 1)],
+                         ids=['duplicate', 'malformed', 'oversize'])
+def test_unsafe_provider_output_fails_closed(data, monkeypatch, answer):
+    _, _, packet, _ = data
+    api = semantic_provider.ApiProvider('chosen', 'https://example.invalid', 'dummy', 'review-model')
+    monkeypatch.setattr(semantic_provider, 'load_providers', lambda: {'chosen': api})
+    monkeypatch.setattr(semantic_provider, 'call_api', lambda *a: answer)
+    with pytest.raises(ValueError) as exc:
+        audit_semantic.request(packet, 'chosen')
+    assert answer not in str(exc.value)

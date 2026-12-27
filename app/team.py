@@ -13,8 +13,10 @@ from uuid import uuid4
 from . import handoff_discovery, team_store as store
 from .handoff_git import changed_paths
 from .handoff_impact import project_tasks
-from .project_check_registry import digest
+from .core_utils import digest
 from .team_updates import format_update, parse_update, reduce_updates, validate_text
+
+_DIVERGED = '提交历史已分叉（history_diverged，可能经过 squash 或 rebase）'
 
 
 def _changes(repo, before, after):
@@ -51,25 +53,26 @@ class _Review:
                         for field in ('evidence', 'import_chain'):
                             paths.update(e['target'] for e in row.get(field, []) if e['target'] in changed)
                         row['changed_paths'] = sorted(paths)
-                self.revisions[before] = result
-            except ValueError:
-                self.revisions[before] = None
-        found = self.revisions[before]
+                self.revisions[before] = result, None
+            except ValueError as exc:
+                reason = 'history_diverged' if str(exc) == 'history_diverged' else 'unavailable'
+                self.revisions[before] = None, reason
+        found, reason = self.revisions[before]
         if found is None:
-            return dict(status='unavailable')
+            return dict(status='unavailable', reason=reason)
         return found.get(ident, dict(status='unchanged'))
 
-    def same_code(self, earlier, later):
+    def comparison_issue(self, earlier, later):
         if not earlier or not later:
-            return False
+            return 'unavailable'
         key = (earlier, later)
         if key not in self.comparisons:
             if len(self.comparisons) >= 32:
-                return False
+                return 'unavailable'
             try:
-                self.comparisons[key] = not _changes(self.repo, earlier, later)
-            except ValueError:
-                self.comparisons[key] = False
+                self.comparisons[key] = 'changed' if _changes(self.repo, earlier, later) else None
+            except ValueError as exc:
+                self.comparisons[key] = 'history_diverged' if str(exc) == 'history_diverged' else 'unavailable'
         return self.comparisons[key]
 
 
@@ -162,10 +165,11 @@ def _report(repo, mode, plan, events, member=''):
         revision = tip.get('at', plan['base'])
         hit = baseline if baseline['status'] == 'unavailable' else review.impact(revision, ident)
         impact = hit['status']
+        diverged = hit.get('reason') == 'history_diverged'
         stale = impact not in ('unchanged', 'unaffected') or dirty
         if dirty:
             issues.append('有未提交或隐藏的改动，仅分析已提交代码')
-        if impact == 'unavailable':
+        if impact == 'unavailable' and not diverged:
             issues.append('历史不可核对或超出分析上限，请核对基线和提交')
         elif impact == 'unknown':
             issues.append('改动范围无法完整关联，请人工复核')
@@ -183,9 +187,13 @@ def _report(repo, mode, plan, events, member=''):
                 if not (tip.get('basis') or parent.get('basis')):
                     stale = True
                     issues.append('提交和验收都缺少计划指纹，请核对当前要求后重新提交')
-                if not review.same_code(parent.get('at'), tip['at']):
+                issue = review.comparison_issue(parent.get('at'), tip['at'])
+                if issue:
                     stale = True
-                    issues.append('提交与验收的代码无法确认为同一版本，请重新提交')
+                    if issue == 'history_diverged':
+                        diverged = True
+                    else:
+                        issues.append('提交与验收的代码无法确认为同一版本，请重新提交')
                 if history[tip['after'][0]] != assumptions[ident]:
                     stale = True
                     issues.append('验收不能改写提交时的假设')
@@ -194,6 +202,15 @@ def _report(repo, mode, plan, events, member=''):
             if any(item.get('basis', basis) != basis for item in (parent, tip)):
                 stale = True
                 issues.append('任务、约定或上游证据已变化，请重新提交')
+        if diverged:
+            guidance = [_DIVERGED]
+            if baseline.get('reason') == 'history_diverged':
+                guidance.append('请先复核整个计划，将 plan.json 的 base 更新为当前分支已核对的完整提交 ID')
+            if tips:
+                shared = '，共享计划加 --shared' if mode == 'shared' else ''
+                guidance.append('请在当前 HEAD 重新验证，用 team update --after 引用每个当前更新 ID'
+                                + shared + '，重新提交证据后再验收')
+            issues.append('。'.join(guidance))
         if len(tips) > 1:
             status = 'conflict'
         elif align:
@@ -211,6 +228,8 @@ def _report(repo, mode, plan, events, member=''):
         if status == 'ready':
             ready.append(ident)
         row = {k: v for k, v in node.items() if k != 'contract'}
+        if diverged:
+            row['reason'] = 'history_diverged'
         row.update(node['contract'], status=status, heads=heads[ident], tips=tips,
                    waiting_for=waiting, issues=issues, impact=impact, changed_paths=hit.get('changed_paths', []),
                    handoff_to=dependents[ident], via=hit.get('via', []),
@@ -243,7 +262,12 @@ def brief(workspace='.', *, mode=None, member=''):
 def _create(repo, plan, shared):
     mode = 'shared' if shared else 'local'
     folder = repo.location(mode)
-    _changes(repo, plan['base'], repo.head)
+    try:
+        _changes(repo, plan['base'], repo.head)
+    except ValueError as exc:
+        if str(exc) == 'history_diverged':
+            raise ValueError(_DIVERGED + '。请复核后改用当前分支上的完整基线提交 ID') from None
+        raise
     text = None
     if shared:
         from .team_render import markdown

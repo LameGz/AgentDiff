@@ -9,7 +9,7 @@ import re
 import unicodedata
 from graphlib import CycleError, TopologicalSorter
 
-from .project_context import _safe_text
+from .core_utils import safe_text as _safe_text
 
 
 MAX_UPDATE_BYTES = 16 * 1024

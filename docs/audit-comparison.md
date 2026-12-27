@@ -138,7 +138,7 @@ agentdiff team compare ../a.md ../b.md --provider <已配置的API名称>
 
 **只有这条显式选项会由 AgentDiff 把本轮材料发送到指定 API，可能产生费用。** 先用 `--format prompt` 检查范围。发送的材料包括指令、快照标识、来源编号、语句 ID、小标题和正文。不会另附署名字段、报告文件名或代码文件内容，但正文中写入的姓名、路径和源码也会随之发送。请自行确认服务和内容都已获授权。
 
-使用现有服务配置中的可用 API 名称，支持用 `AGENTDIFF_CONFIG` 指定配置文件。模型不可用或响应无效时会报错，不会改用其他模型或 CLI。省略 `--provider` 即可离线运行。
+默认从 `<用户目录>/providers.json` 读取可用 API 名称，也可用 `AGENTDIFF_PROVIDERS`（或 `AGENTDIFF_CONFIG`）指定 JSON 配置文件，密钥仅从对应环境变量 `key_env` 读取。仅允许 `https://`（或本机 loopback `http://`）只读 API，拒绝重定向，不调用 CLI 执行器，模型不可用或响应无效时直接报错而不回退。省略 `--provider` 即可完全离线运行。
 
 ## 版本与输入边界
 

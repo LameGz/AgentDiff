@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 import posixpath
 
 from . import handoff_git as git, handoff_impact as impact, handoff_imports, handoff_priority
-from .project_check_registry import digest
+from .core_utils import digest
 
 
 def directory_key(scope, directory):

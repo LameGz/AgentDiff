@@ -135,4 +135,7 @@ def summary(repo, mode, folder, plan):
         row = {key: t[key] for key in ('question', 'kind', 'status', 'absent', 'tasks', 'owners', 'downstream')}
         row['positions'] = [dict(by=p['by'], value=p['value']) for p in t['positions'][:16]]
         topics.append(row)
-    return dict(snapshot=report['snapshot'], counts=report['counts'], topics=topics, mode=mode)
+    result = dict(snapshot=report['snapshot'], counts=report['counts'], topics=topics, mode=mode)
+    if any(c.get('reason') == 'history_diverged' for c in report['claims']):
+        result['guidance'] = audit_sources.REANCHOR
+    return result

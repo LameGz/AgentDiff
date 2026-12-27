@@ -9,7 +9,7 @@
 <p align="center">
   <b>One project. Five developers. Five coding agents. How do they build it together?</b><br>
   Compare independent audits, trace each claim to its source and see who needs to recheck a change.<br>
-  One person can start. Teammates can participate with Git and Markdown.
+  Pure Python 3.10+ standard library. Zero runtime dependencies. No background server. Teammates can participate with Git and Markdown.
 </p>
 
 <p align="center">
@@ -36,13 +36,13 @@ agentdiff team compare ../album.md ../recovery.md --format html --output ../audi
 
 An agent that only reviewed the interface has no recorded position on these questions. The report keeps each quote and its source. Agreement alone does not establish correctness.
 
-The default comparison runs offline. Its rules cover a subset of Chinese and English statements. Overlapping citations can suggest questions to check. An existing agent can propose other groupings with exact quotes. [Input format, evidence checks and optional model access](docs/audit-comparison.md)
+The default comparison runs offline. Its rules cover a subset of Chinese and English statements, and overlapping citations surface shared code locations for review. An existing agent can propose semantic groupings with exact quotes via `--interpretation` (verified against the snapshot and source text). [Input format, evidence checks and optional model access](docs/audit-comparison.md)
 
 With a shared [five-person plan](docs/examples/team-five.json), put reports in `TEAM/audits/` and run `agentdiff team brief`. The summary links findings to owners and dependent tasks. Only the team can decide what to adopt.
 
 ## Try it offline
 
-Start with Git and Python 3.10+ in an isolated environment.
+Start with Git and Python 3.10+ (zero third-party runtime dependencies).
 
 ```sh
 git clone https://github.com/LameGz/AgentDiff.git
@@ -80,7 +80,7 @@ Two tasks import different functions from the same Python file. Both snapshots s
 | Edit only the body of `billing.price()` | Cart | Invoice |
 | Edit only the body of `billing.receipt()` | Invoice | Cart |
 
-Both tasks stay on the review list. For simple Python modules, AgentDiff compares function bodies and follows possible callers within the module. It checks named imports at both revisions. Ambiguous imports, changed signatures and other inconclusive cases retain file-level review. [Demo assertions](tests/test_handoff_walkthrough.py) · [Symbol analysis](app/handoff_symbols.py)
+Both tasks stay on the review list. For simple Python modules, AgentDiff compares function bodies and follows possible callers within the module. It checks named imports at both revisions. Ambiguous imports, classes, decorators, changed signatures and other inconclusive cases retain file-level review. [Demo assertions](tests/test_handoff_walkthrough.py) · [Symbol analysis](app/handoff_symbols.py)
 
 ## Inspect a plan
 
@@ -90,7 +90,7 @@ From the repository root, run a read-only check against a [four-task plan](docs/
 python -m app.main handoff discover --workspace . --task self-audit --plan docs/examples/agentdiff-dependencies.json
 ```
 
-The project service imports the task tree. The routing view uses a shared utility through a TypeScript path alias. Look at `suggested_reads`, `suggested_needs` and the file and line references in `evidence`. The scan uses committed files and leaves the plan untouched.
+`audit_sources.py` imports core path and digest helpers from `core_utils.py`, and `audit_render.py` imports HTML/Markdown escaping from `team_render.py`. Look at `suggested_reads`, `suggested_needs` and the file and line references in `evidence`. The scan uses committed files and leaves the plan untouched.
 
 During review, both Git snapshots are checked for static Python, JavaScript, TypeScript and Dart imports. The scanner follows up to four import hops through intermediate files. Dynamic imports and complex aliases can be missed. Treat the report as a guide for human review and keep running your tests.
 
@@ -114,6 +114,6 @@ Add `--plan path/to/plan.json` on save for task-level review. Use `--after` with
 
 Use Git to sync the code. Transfer the complete handoff directory separately through a trusted private channel. The default is `%APPDATA%/agentdiff/handoffs` on Windows and `~/.agentdiff/handoffs` elsewhere. Set `AGENTDIFF_HANDOFF_DIR` outside the checkout to override it. Notes are plaintext. Keep secrets out. Scope matching does not provide OS isolation.
 
-To use MCP, launch `agentdiff mcp` in the target checkout or set `AGENTDIFF_WORKSPACE`. Call `agentdiff_handoff` with `{"action":"resume","task":"export"}`. Only the local CLI accepts a plan path or the inspection flag.
+To use MCP, launch `agentdiff mcp` in the target checkout or set `AGENTDIFF_WORKSPACE`. It runs as a pure local stdio process with no HTTP server, exposing only `agentdiff_team` (read-only) and `agentdiff_handoff`. Only the local CLI accepts a plan path, `--inspect`, or `--provider`.
 
-[Handoff guide](docs/task-handoff.md) · [Optional orchestration workbench](docs/workbench.md) · [Agent protocol](skills/agentdiff/SKILL.md) · [Changelog](CHANGELOG.md)
+[Handoff guide](docs/task-handoff.md) · [Agent protocol](skills/agentdiff/SKILL.md) · [Changelog](CHANGELOG.md)

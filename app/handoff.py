@@ -6,14 +6,14 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 from .env import setting
 
-from . import events, handoff_discovery, handoff_impact, paths
+from . import handoff_discovery, handoff_impact, paths
+from .core_utils import digest, safe_text as _safe_text
 from .handoff_git import _git, changed_paths
-from .project_check_registry import digest
-from .project_context import _safe_text
 
 
 _ID = re.compile(r'[0-9a-f]{64}')
@@ -157,9 +157,14 @@ def _publish(base, packet):
     runs.mkdir(parents=True, exist_ok=True)
     # The exchange transports immutable event directories, never a shared mutable latest pointer.
     with tempfile.TemporaryDirectory(dir=base, prefix='.pending-') as staging:
-        events.emit(staging, ident, 'handoff.saved', packet=packet)
+        staged = Path(staging) / 'runs' / ident
+        staged.mkdir(parents=True, exist_ok=True)
+        record = {'packet': packet, 'ts': round(time.time(), 3), 'run_id': ident,
+                  'seq': 1, 'type': 'handoff.saved'}
+        (staged / 'events.jsonl').write_text(
+            json.dumps(record, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
         try:
-            (Path(staging) / 'runs' / ident).rename(runs / ident)
+            staged.rename(runs / ident)
         except OSError:
             # Two identical concurrent writes have the same content ID.
             if _tips(base, packet['scope']).get(ident) != packet:

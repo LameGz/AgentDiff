@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 
 from .handoff_git import _git, _OID
 from .handoff_impact import project_tasks
-from .project_check_registry import digest, safe_relative
+from .core_utils import digest, safe_relative
 from .team_updates import MAX_UPDATE_BYTES, parse_update, valid_id, validate_assumptions, validate_text
 
 MAX_EVENTS = 512
@@ -26,8 +26,15 @@ def metadata(path):
 
 
 def _regular(path):
-    if path.is_symlink() or (path.exists() and
-            getattr(path.lstat(), 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+    try:
+        info = path.lstat()  # Do not follow dangling links or junctions.
+    except FileNotFoundError:
+        return path
+    # Cloud Files placeholders also carry FILE_ATTRIBUTE_REPARSE_POINT. Only
+    # symlinks and mount points redirect the path among these known tags.
+    tag = getattr(info, 'st_reparse_tag', None)
+    if (stat.S_ISLNK(info.st_mode) or tag in (0xA000000C, 0xA0000003)
+            or (tag is None and getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)):
         raise ValueError('协作目录和文件不能是链接或联接点')
     return path
 

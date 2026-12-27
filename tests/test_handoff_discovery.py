@@ -179,7 +179,7 @@ def test_hidden_dirty_conflict_gates_still_precede_discovery(project, monkeypatc
 
 
 def test_untrusted_write_digest_rejected_even_with_recomputed_id(project):
-    from app.project_check_registry import digest
+    from app.core_utils import digest
     repo, plan = project
     save(repo, plan)
     file = event_file(plan)

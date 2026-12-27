@@ -276,3 +276,76 @@ def test_negative_on_another_action_does_not_negate_recovery():
     assert result['status'] == 'consensus'
     result, = compare('第一版不需要导入图片，要求进程退出后继续同一批。', '第一版重启后恢复。')
     assert result['status'] == 'consensus'
+
+
+@pytest.mark.parametrize('left,right', [
+    ('未命中时自动重试', 'When search returns no results, retry automatically'),
+    ('未命中时自动重试', 'If not found, retry automatically.'),
+    ('回执丢失时自动重试', 'If there is no receipt, retry automatically.'),
+    ('回执丢失时不会暂停，而是直接重试', '回执未知时自动重试'),
+    ('回执丢失时，不暂停，直接重试', '回执未知时自动重试'),
+    ('重启后不会丢失进度，能够自动恢复', '可以在重启后恢复'),
+    ('队列不会只保存在内存中，会写入磁盘', '队列已持久化'),
+])
+def test_negated_condition_or_different_action_is_not_a_negative_answer(left, right):
+    item, = compare(left, right)
+    assert item['status'] == 'consensus'
+    assert [p['value'] for p in item['positions']] == ['是', '是']
+
+
+def test_real_negation_kept_and_negated_pause_alone_not_enough():
+    assert not compare('回执丢失时不暂停', '回执未知时自动重试')
+    for left, right in [
+        ('未命中时自动重试', 'If not found, do not retry automatically.'),
+        ('回执未知时不会暂停，也不会重试', '回执未知时自动重试'),
+        ('重启后不会丢失进度，但不会恢复', '重启后可以恢复'),
+        ('队列不会只保存在内存中，也不会写入磁盘', '队列已持久化'),
+    ]:
+        item, = compare(left, right)
+        assert item['status'] == 'conflict'
+
+
+@pytest.mark.parametrize('left,right,value', [
+    ('TIMEOUT=3m', 'TIMEOUT=180s', '180000 ms'),
+    ('TIMEOUT=3 minutes', 'TIMEOUT=180 秒', '180000 ms'),
+    ('TIMEOUT=1h', 'TIMEOUT=60 min', '3600000 ms'),
+    ('默认超时 3 秒（3000ms）', 'Timeout is 3s', '3000 ms'),
+    ('缓存过期时间 5 分钟', 'Cache TTL is 300 seconds', '300000 ms'),
+    ('缓存有效期 5 分钟', 'Cache TTL is 300 seconds', '300000 ms'),
+])
+def test_equivalent_durations_across_units_and_languages(left, right, value):
+    item, = compare(left, right)
+    assert item['status'] == 'consensus'
+    assert {p['value'] for p in item['positions']} == {value}
+
+
+def test_unit_boundaries_and_disagreeing_parenthetical_values():
+    for text in ('timeout for 3 hosts', 'timeout for 3 servers', 'timeout for 3 minutesExtra'):
+        match = audit_match._NUMBER.search(text)
+        assert match[2] is None
+        assert not list(audit_match._facts(text, 'current'))
+    assert not compare('默认超时 3 秒（5000ms）', 'Timeout is 3s')
+    assert not compare('默认超时 3 秒（3 次）', 'Timeout is 3s')
+    assert not list(audit_match._facts('timeout 30000000000000000000000000001ms '
+                                       '(30000000000000000000000000002ms)', 'current'))
+    item, = compare('缓存过期时间 5 分钟', 'Cache TTL is 30 seconds')
+    assert item['status'] == 'conflict'
+
+
+@pytest.mark.parametrize('text', [
+    '当前实现需要 5 秒超时', '目前需要 5 秒超时', '现状需要 5 秒超时',
+    'Currently the timeout must be 5 seconds.', 'Observed timeout should be 5 seconds.',
+])
+def test_explicit_observations_stay_current(text):
+    item, = compare(text, '当前超时为 3 秒')
+    assert item['kind'] == 'current'
+    assert item['status'] == 'conflict'
+
+
+@pytest.mark.parametrize('cn,en', [
+    ('上传队列', 'upload queue'), ('状态', 'state'), ('进度', 'progress'), ('任务', 'task'), ('数据', 'data'),
+])
+def test_bilingual_persistence_subjects(cn, en):
+    item, = compare(f'{cn}会写入磁盘', f'The {en} is only kept in memory')
+    assert item['status'] == 'conflict'
+    assert not compare(f'{cn}会写入磁盘', f'The download {en} is only kept in memory')

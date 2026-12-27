@@ -221,9 +221,10 @@ def test_mcp_keeps_launch_scope_when_service_changes_directory(repos, monkeypatc
     monkeypatch.chdir(desk.parent)
     monkeypatch.setenv('AGENT_TREE_WORKSPACE', desk.name)
     monkeypatch.setenv('AGENT_TREE_HANDOFF_DIR', '../private-sync')
-    monkeypatch.setattr(main, '_prepare_home', lambda: os.chdir(other))
     seen = {}
+
     def observe():
+        monkeypatch.chdir(other)
         seen['repo'] = Path(os.environ['AGENT_TREE_WORKSPACE']).resolve()
         seen['exchange'] = Path(os.environ['AGENT_TREE_HANDOFF_DIR']).resolve()
     monkeypatch.setattr(mcp, 'main', observe)

@@ -46,6 +46,8 @@ def highlights(comparison):
         yield '审计对照', comparison['error']
         return
     yield '审计对照', _summary(comparison['counts']) + '。仅供复核，不改变任务状态。'
+    if comparison.get('guidance'):
+        yield '版本待复核', comparison['guidance']
     for t in comparison['topics']:
         values = '、'.join(dict.fromkeys(p['by'] + ' → ' + p['value'] for p in t['positions']))
         yield _STATUS[t['status']], f'{t["question"]}　{values}　{_routing(t)}'
@@ -64,7 +66,8 @@ def _refs(c):
 
 def _witness(c):
     rev = c['at'][:10] or '未指定版本'
-    return f'{c["file"]}:{c["line"]} · {rev} · {_refs(c)}'
+    witness = f'{c["file"]}:{c["line"]} · {rev} · {_refs(c)}'
+    return witness + ' · ' + c['guidance'] if c.get('guidance') else witness
 
 
 def _snapshot(report):

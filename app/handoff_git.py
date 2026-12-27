@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import threading
 
-from .project_check_registry import safe_relative
+from .core_utils import safe_relative
 
 
 _OID = re.compile('[0-9a-f]{40}|[0-9a-f]{64}')

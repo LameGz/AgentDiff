@@ -1,11 +1,13 @@
 """A Git-only participant must be as visible as a tool user, without sharing private notes."""
 import json
 from pathlib import Path
+import stat
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
-from app import main, mcp, team
+from app import main, mcp, team, team_render, team_store
 
 
 def git(root, *args):
@@ -190,6 +192,62 @@ def test_cli_missing_history_and_local_defaults(repo, capsys):
     edit(repo / 'TEAM/plan.json', lambda obj: obj.update(base='f' * 40))
     row = rows(repo)['work']
     assert row['status'] == 'review' and row['impact'] == 'unavailable'
+    assert 'history_diverged' not in str(row)
+
+
+@pytest.mark.parametrize('tag,allowed', [
+    (0x9000001A, True), (0x9000301A, True), (0xA000000C, False), (0xA0000003, False),
+])
+def test_windows_cloud_files_allowed_but_junctions_and_links_rejected(tag, allowed):
+    info = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT,
+                           st_reparse_tag=tag)
+    path = SimpleNamespace(lstat=lambda: info)
+    if allowed:
+        assert team_store._regular(path) is path
+    else:
+        with pytest.raises(ValueError):
+            team_store._regular(path)
+
+
+def test_dangling_links_still_rejected(tmp_path):
+    link = tmp_path / 'dangling'
+    try:
+        link.symlink_to(tmp_path / 'absent')
+    except OSError as exc:
+        if getattr(exc, 'winerror', None) == 1314:
+            pytest.skip('Windows symlink privilege unavailable')
+        raise
+    with pytest.raises(ValueError):
+        team_store._regular(link)
+
+
+def test_squashed_submission_requires_new_evidence_even_with_same_tree(repo, plan):
+    team.init(repo, plan=plan)
+    git(repo, 'commit', '--allow-empty', '-qm', 'topic')
+    submission = dict(task='album', by='Kai', state='submitted', note='done', evidence='tested')
+    old = team.update(repo, **submission)['id']
+    git(repo, 'commit', '--amend', '--allow-empty', '-qm', 'squash')
+    report = team.brief(repo)
+    row = report['tasks'][0]
+    assert (row['status'], row['impact'], row['reason']) == ('review', 'unavailable', 'history_diverged')
+    for text in (team_render.markdown(report), team_render.html(report)):
+        assert 'squash' in text and 'rebase' in text and 'team update --after' in text
+    with pytest.raises(ValueError, match='history_diverged'):
+        team.update(repo, task='album', by='Lin', state='accepted', note='checked',
+                    evidence='test', after=[old])
+    new = team.update(repo, **submission, after=[old])
+    assert new['status'] == 'submitted' and new['at'] == git(repo, 'rev-parse', 'HEAD')
+
+
+def test_rewritten_plan_baseline_requires_explicit_recheck(repo, plan):
+    team.init(repo, plan=plan)
+    git(repo, 'commit', '--amend', '-qm', 'rewrite root')
+    row = rows(repo)['album']
+    assert row['status'] == 'review' and row['reason'] == 'history_diverged'
+    assert 'plan.json' in str(row['issues']) and 'base' in str(row['issues'])
+    assert '--after' not in str(row['issues'])
+    with pytest.raises(ValueError, match='history_diverged'):
+        team.share(repo)
 
 
 def test_unlisted_consumer_found_from_git_imports(repo, plan):

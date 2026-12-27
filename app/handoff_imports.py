@@ -57,19 +57,36 @@ def _python(path, source, files, root):
 
 # Match comments and entire literals first so import-like text inside them is inert.
 _COMMENT = re.compile(r'/\*|\*/')
+_JS_REGEXP = re.compile(r'/(?:\\[^\r\n]|\[(?:\\[^\r\n]|[^\]\\\r\n])*\]|[^/\\\[\r\n])+/[dgimsuvy]*(?![\w$])')
+_REGEXP_AFTER = frozenset(('=', '(', '[', ',', ':', '?', '!', 'return', 'throw', 'case'))
+_JSX_TEXT = re.compile(r'[^<>{};=()]+(?=[<{])')
 _TOKEN = re.compile(
     r'//[^\n]*|/\*|'
     r'''(?P<q>"""|'{3}|["'`])(?:\\.|[^\\])*?(?P=q)|'''
     r'[\w$]+|\S', re.DOTALL)
 
 
-def _specifiers(source, dart):
+def _specifiers(source, dart, jsx=False):
     tokens, lines = [], []
     line, end = 1, 0
     while (m := _TOKEN.search(source, end)) is not None:
         word = m[0]
         line += source.count('\n', end, m.start())
         end = m.end()
+        # Restrict slash handling to expression starts. A division operator
+        # must never hide a require() on its right.
+        if (not dart and word == '/' and (not tokens or tokens[-2:] == ['=', '>']
+                or (tokens[-1] in _REGEXP_AFTER and tokens[-2:-1] != ['.']))):
+            literal = _JS_REGEXP.match(source, m.start())
+            if literal:
+                word, end = literal[0], literal.end()
+        # Plain JSX text can contain apostrophes. Stop at the next tag or
+        # expression, leaving attribute strings and embedded JS to the lexer.
+        if jsx and word in ('>', '}') and tokens and tokens[-1] != '=':
+            plain = _JSX_TEXT.match(source, end)
+            if plain and "'" in plain[0] and not re.search(r'\b(?:import|export|require)\b', plain[0]):
+                end = plain.end()
+                word += plain[0]
         if word == '/*':
             depth = 1
             for marker in _COMMENT.finditer(source, end):
@@ -214,7 +231,7 @@ def imports(path: str, source: str, files: set[str], prefix: str = '', *,
     dart = suffix == '.dart'
     aliases = {} if dart else _aliases(tsconfig, path, files, root)
     found, partial = set(), False
-    for literal, line in _specifiers(source, dart):
+    for literal, line in _specifiers(source, dart, suffix in ('.jsx', '.tsx')):
         if not literal or not literal.startswith(("'", '"')) or '\\' in literal:
             partial = True
             continue

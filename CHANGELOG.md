@@ -2,6 +2,18 @@
 
 所有重要变更记录在此。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.4.0] · 2026-12-27
+
+### 架构收敛（只保留 AgentDiff 核心）
+
+- **彻底剥离旧 Agent-Tree 编排工作台**：移除 HTTP 控制面（`server.py` / `orchestrator.py` / `projects.py` / `router.py` / `jev.py` / `dream_bridge.py` / `graph_memory.py` / `free_channels.py` / `prd_audit.py` / `session.py` / `skills.py`）、Next.js 前端（`web/`）、Tauri 桌面壳（`src-tauri/`）、个人机器 `config.yaml`、Docker 与基准脚本，消除全部本机无鉴权控制面、密钥外泄 SSRF、RCE 与旧 UI XSS 攻击面。
+- **零第三方运行时依赖**：`pyproject.toml` 改为纯 Python 3.10+ 标准库（`dependencies = []`），移除所有 Python 3.11+ 独占调用；`agentdiff mcp` 收敛为纯本地 stdio 进程，仅提供 `agentdiff_team`（只读）与 `agentdiff_handoff`。
+- **核心算法与安全加固**：
+  - 提取纯标准库 `app/core_utils.py` 与 SSRF 防护的 `app/semantic_provider.py`（仅 HTTPS/loopback、禁止重定向、纯 API 只读）。
+  - 修复 `safe_text` 凭据正则缺词界导致的常规词汇误杀（如 `risk-assessment`、`task-scheduler`、`api_key=os.environ`）。
+  - 修复 `audit_match.py` 否定极性反转、条件词干扰、单位换算断裂（`m` 单位与词界）、模态误判与中英双语持久化/TTL 匹配。
+  - 增强 `audit_sources.py` 带说明文字行的 Python 常量核验与报错行号提示；优化 Windows OneDrive 重解析点兼容性与 `squash`/`rebase` 分叉历史诊断。
+
 ## [Unreleased] · 2026-12-13
 
 ### AgentDiff

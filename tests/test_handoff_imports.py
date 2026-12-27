@@ -104,6 +104,35 @@ def test_resolved_evidence_is_retained_while_another_import_is_unresolved():
     assert imports('entry.jsx', src, {'shared.jsx'}) == ([('shared.jsx', 1)], True)
 
 
+@pytest.mark.parametrize('path', ['entry.tsx', 'entry.jsx'])
+def test_jsx_apostrophes_do_not_swallow_later_imports_or_expressions(path):
+    from app.handoff_imports import imports
+    src = """import './first';
+const page = <p title="it's ok">Don't forget
+  {require('./second')} user's name</p>;
+import './last';
+"""
+    files = {'first.js', 'second.js', 'last.js'}
+    assert imports(path, src, files) == ([('first.js', 1), ('last.js', 4), ('second.js', 3)], False)
+    assert imports(path, "<p>Don't {require(name)}</p>", files) == ([], True)
+    # A closing JavaScript brace need not end a JSX expression.
+    assert imports(path, "function f() {}\nimport './last'\n<div/>", files) == ([('last.js', 2)], False)
+
+
+def test_js_regex_literals_are_inert_but_division_does_not_hide_imports():
+    from app.handoff_imports import imports
+    src = r"""const quotes = /['"]/g;
+const escaped = /don't\/[a/]/i;
+const example = /require('wrong')/;
+const value = a / require('./divisor') / b;
+import './next';
+"""
+    assert imports('entry.js', src, {'divisor.js', 'next.js'}) == (
+        [('divisor.js', 4), ('next.js', 5)], False)
+    assert imports('entry.ts', 'const text = /[\'"]/; import(name)', set()) == ([], True)
+    assert imports('entry.ts', 'const ratio = obj.return / require(name) / b', set()) == ([], True)
+
+
 def test_gearlab_dart_identifiers_nested_comments_and_raw_strings():
     from app.handoff_imports import imports
     src = """/* outer /* inner */

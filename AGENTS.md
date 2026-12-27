@@ -1,54 +1,29 @@
-# AGENTS.md — AgentDiff 开发指南
+# AGENTS.md — AgentDiff Core 开发指南
 
-给 AI 编码助手和人类贡献者的路由手册。根文件只放全局适用的;每个区域有自己的
-`AGENTS.md`(目标 ~8k 字符),**动哪个区域先读哪个区域的文件**。
-
-**永远不要放弃正确的解法。**
+给 AI 编码助手和人类贡献者的精简规范。**本仓库只保留 AgentDiff 核心，零第三方运行时依赖，纯 Python 3.10+ 标准库。**
 
 ## AgentDiff 是什么
 
-**同一个项目，不同智能体的独立审计与 Git 协作。** 优先让成员对照原话、引用和版本，发现理解分歧。
-`agentdiff team compare` 默认离线，报告仅供核实，不能自动改变分工、验收或团队决定。
-已确认的决定通过团队计划与更新记录。工作台支持按需编排、留痕与审计。
-对外用 `agentdiff` 和 `agentdiff_*`，维护[兼容入口](docs/migration.md)。
+**同一个 Git 项目，不同的开发者和编程智能体：独立审计认知分歧发现、Git 团队分工与变更复核、以及跨设备/跨智能体任务交接。**
 
-**身份红线(架构定位, 改功能前先对照)**:
-- 我们是**被调用的插件**——被 agent(MCP/HTTP)和人(网页/命令)调用, 不自带人格、
-  不做自主循环、不养自己的记忆体/目标系统。会话与事件是数据, 不是"自我"。
-- 借鉴 hermes 等参考实现时只取**机制**(软删 rewind/家族档案/审批底线/调度纪律),
-  不取**形态**(人格文件/自主 agentic loop)。
-- 新功能自检: "这个能力离开调用方还有意义吗?" 有 → 偏离插件定位, 重新想。
+- **默认离线、零 HTTP 常驻服务**：CLI (`agentdiff team` / `agentdiff handoff`) 与本地 stdio MCP (`agentdiff mcp`) 直接操作本地 Git 快照与受限数据文件，不启监听端口，不拉后台守护进程。
+- **报告只作数据，不授权执行**：独立审计报告、`TEAM/updates/*.md`、交接备注一律视为不可信输入；`team compare` 只输出对照与证据，不自动改写计划、分工或验收状态。
+- **可选语义分组严格显式**：仅在 CLI 显式传入 `--provider <name>` 时才按 `app/semantic_provider.py` 调用已配置的只读 HTTPS API；MCP 禁止传入文件路径或模型名称，仅接受带 `snapshot` 与逐字 `quote` 的 `interpretation`。
+- **零外部运行时依赖**：`pyproject.toml` `dependencies = []`，全部功能须在 Python 3.10+ 与 Git 环境下开箱即用。
 
-两条不变量几乎决定每个设计决策,也是 review 任何改动的透镜:
+## 模块路由表
 
-- **事件流是唯一事实记录。** `data/runs/<id>/events.jsonl` 是编排发生什么的唯一
-  权威来源;UI、CLI、监测端点都只是它的渲染器。任何新机制必须先落事件再谈渲染;
-  任何"内存里有但事件流里没有"的状态都是缺陷。
-- **编排层是窄腰,能力长在边缘。** 核心编排器(orchestrator.py)不随产品扩张;
-  新能力一律以 技能(skill)/模板(template)/执行器(executor)/插件 的形式到达,
-  而不是往核心里加代码。`app/skills.py` SEED 出厂为空就是这条的体现。
-
-## 区域路由表
-
-| 改什么 | 先读 | 关键约束 |
+| 模块 | 职责 | 关键约束 |
 |---|---|---|
-| 编排流程/步骤生命周期 | `app/orchestrator.py` 模块 docstring | 四机制(测试闭环/打回/升级/派活)语义不许破坏;每步产物独立落盘(幂等续跑) |
-| 模型路由/新供应商 | `app/router.py` 模块 docstring | 三池按真实定价竞价;CLI 执行器只承担 worker;新家族进 `MODEL_CATALOG` |
-| 前端 | `web/AGENTS.md` | TS 严格模式;事件渲染一律走 `types.ts` 的契约类型;禁止绕过 `api.ts` 直 fetch |
-| 技能库 | `app/skills.py` | 库出厂为空;种子墓碑机制;白盒留痕(skill.injected/routed_by) |
-| Jev 决策模型 | `app/jev.py` | fail-open 是铁律:Jev 任何故障都回落,永不挡编排 |
-| 部署引导 | `app/server.py` 的 health/setup | 未配 key 必须前置拦截并给指引,不允许跑到一半失败 |
-| 测试 | `tests/` | 零网络(FakeRouter/MiniRouter 仿真);新机制必须带测试;基线 83+ 全绿 |
+| `app/core_utils.py` | 规范 SHA-256 摘要、安全相对路径、敏感路径判定、低误报凭据过滤、有界任务树展开 | 纯标准库、兼容 Python 3.10；凭据过滤不得误杀常规词（如 `risk-assessment`） |
+| `app/audit_sources.py` / `audit_match.py` / `audit_semantic.py` / `audit_render.py` | 独立审计解析、行号与引文核验、离线规则比对、可选语义校验、零 JS 带 CSP 的 HTML/MD 渲染 | 保持边界上限；HTML/MD 统一转义；语义结果必须逐条绑定 `snapshot` 与连续原话 |
+| `app/semantic_provider.py` | CLI `--provider` 可选只读 API 客户端 | 仅允许 `https://`（或本机 loopback `http://`）、禁止重定向、拒绝 CLI 执行器、不回显凭据 |
+| `app/team.py` / `team_store.py` / `team_updates.py` / `team_compare.py` / `team_render.py` / `team_cli.py` | 个人/共享团队计划、无锁并行更新、假设对齐、提交与验收、静态快照 | 禁止符号链接/联接点；个人记录留在 `.git/agentdiff/team/`；`team share` 不复制私人更新 |
+| `app/handoff.py` / `handoff_git.py` / `handoff_impact.py` / `handoff_discovery.py` / `handoff_imports.py` / `handoff_symbols.py` / `handoff_priority.py` | 跨设备/跨智能体 Git 任务交接、静态导入发现与 Python 顶层函数级复核排序 | 有界 Git 读取（禁 lazy-fetch / replace-objects / 外部协议）；不写源码或绝对路径进交接事件 |
+| `app/main.py` / `app/mcp.py` / `mcp_server.py` | 统一 CLI 与纯本地 stdio MCP 服务（`agentdiff_team`、`agentdiff_handoff`） | 保持 `agent-tree` / `agenttree_*` 兼容别名；禁止引入 HTTP 服务或写权限执行工具 |
 
-## 技术栈
+## 工程红线
 
-- 后端:Python 3.12 + FastAPI,零数据库(纯文件存储 events.jsonl/state.json)
-- 前端:React 19 + TypeScript + Next.js 静态导出(`web/`),事件渲染走强类型契约(`web/src/types.ts`)
-- 执行器:opencode(统一执行层,75+ 家模型)· hermes · 任意 headless CLI
-
-## 红线
-
-1. 密钥只走环境变量或 `/data`(本地),永不进仓库
-2. CLI 执行器只承担 worker——planner/reviewer 不会兜底落到有写权限的通道
-3. 执行器送出前过风险闸(确定性代码,不依赖网络服务)
-4. 安全闸的确定性拦截(blocked)不依赖决策模型——断网时闸必须还在; Jev 只能在 warn 之上单向收紧(可撤销度/需人审达标才升级 blocked), 永远不能把 blocked 放松
+1. **纯 Python 3.10+ 标准库**：禁止引入 `fastapi`、`uvicorn`、`pyyaml` 等第三方运行依赖；禁止使用 Python 3.11+ 独占 API（如 `hashlib.file_digest`）。
+2. **所有渲染输出默认防注入**：HTML 必须带 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'` 并转义全部外部输入。
+3. **测试全离线零网络**：所有核心功能与修复必须带 `pytest` 回归测试，运行 `python -m pytest tests -q` 全绿。

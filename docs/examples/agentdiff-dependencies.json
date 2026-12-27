@@ -1,42 +1,42 @@
 {
   "tasks": [
     {
-      "id": "tree",
-      "task": "核对计划树的依赖校验",
+      "id": "utils",
+      "task": "核对核心共享工具的路径安全与凭据过滤",
       "needs": [],
       "contract": {
         "write_paths": [
-          "app/project_tree.py"
+          "app/core_utils.py"
         ]
       }
     },
     {
-      "id": "service",
-      "task": "复核项目服务如何展开计划树",
+      "id": "sources",
+      "task": "复核独立审计报告解析与行号核验",
       "needs": [],
       "contract": {
         "write_paths": [
-          "app/projects.py"
+          "app/audit_sources.py"
         ]
       }
     },
     {
-      "id": "styles",
-      "task": "检查 Web 共用工具",
+      "id": "render",
+      "task": "检查团队报告 Markdown 与 HTML 转义工具",
       "needs": [],
       "contract": {
         "write_paths": [
-          "web/src/lib/utils.ts"
+          "app/team_render.py"
         ]
       }
     },
     {
-      "id": "routing",
-      "task": "检查项目路由证据的显示逻辑",
+      "id": "audit-view",
+      "task": "检查独立审计对照视图的 HTML 与 Markdown 渲染",
       "needs": [],
       "contract": {
         "write_paths": [
-          "web/src/projects/ProjectRoutingEvidence.tsx"
+          "app/audit_render.py"
         ]
       }
     }

@@ -6,9 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from .project_check_registry import digest, safe_relative
-from .project_context import _safe_text
-from .project_tree import expand_tasks
+from .core_utils import digest, expand_tasks, safe_relative, safe_text as _safe_text
 
 
 def _fingerprint(scope, path):

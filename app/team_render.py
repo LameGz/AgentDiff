@@ -70,6 +70,8 @@ def _next(report):
                            ('blocked', '与负责人确认解除阻碍的条件')]:
         for t in tasks:
             if t['status'] == status:
+                if status == 'review' and t.get('reason') == 'history_diverged':
+                    return f'{t["id"]} · 提交历史已分叉，请按任务中的提示重新核对基线和证据。'
                 return f'{t["id"]} · {action}。'
     if report['overlaps']:
         o = report['overlaps'][0]

@@ -1,4 +1,4 @@
-"""The new checkout has one public name, with compatibility at the input boundaries."""
+"""The core package has one public name, with compatibility at the input boundaries."""
 import io
 import json
 from pathlib import Path
@@ -8,16 +8,25 @@ import sys
 import pytest
 
 from app import audit_render, main, mcp, paths, team_compare, team_store
-from app.project_check_registry import digest
+from app.core_utils import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_distribution_and_both_commands():
-    import tomllib
-    project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf8'))['project']
-    assert project['name'] == 'agentdiff'
-    assert project['scripts']['agentdiff'] == project['scripts']['agent-tree'] == 'app.main:main'
+    try:
+        import tomllib
+    except ImportError:  # Python 3.10 fallback
+        tomllib = None
+    pyproject_text = (ROOT / 'pyproject.toml').read_text(encoding='utf8')
+    if tomllib is not None:
+        project = tomllib.loads(pyproject_text)['project']
+        assert project['name'] == 'agentdiff'
+        assert project['dependencies'] == []
+        assert project['scripts']['agentdiff'] == project['scripts']['agent-tree'] == 'app.main:main'
+    else:
+        assert 'name = "agentdiff"' in pyproject_text
+        assert 'dependencies = []' in pyproject_text
     parser = main.build_parser()
     assert parser.prog == 'agentdiff'
     assert 'AgentDiff' in parser.format_help() and '分歧' in parser.format_help()
@@ -35,14 +44,12 @@ def test_mcp_registration_lists_one_set_of_tools(monkeypatch, capsys, executable
     monkeypatch.setattr(sys, 'argv', [executable, 'mcp'])
     monkeypatch.setattr(sys, 'stdin', io.StringIO(
         '{"id":1,"method":"initialize"}\n{"id":2,"method":"tools/list"}\n'))
-    monkeypatch.setattr(mcp, 'start_heartbeat', lambda: None)
     mcp.main()
     info, listing = [json.loads(line)['result'] for line in capsys.readouterr().out.splitlines()]
     assert info['serverInfo']['name'] == ('agentdiff' if prefix == 'agentdiff_' else 'agent-tree')
     names = [t['name'] for t in listing['tools']]
-    assert len(names) == len(set(names)) == len(mcp.TOOLS)
-    assert all(n.startswith(prefix) for n in names)
-    assert prefix + 'team' in names and prefix + 'handoff' in names
+    assert len(names) == len(set(names)) == len(mcp.TOOLS) == 2
+    assert set(names) == {prefix + 'team', prefix + 'handoff'}
 
 
 def test_both_mcp_names_observe_the_current_binding_and_reject_path_input(tmp_path, monkeypatch):

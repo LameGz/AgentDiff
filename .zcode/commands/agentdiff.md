@@ -1,17 +1,19 @@
 ---
-description: agentdiff 编排服务懒启用+引导: 拉起服务→引导(技能/key/免费模型)→开直播页
-argument-hint: '[start|stop|status|open], 缺省 start'
+description: AgentDiff 核心命令速查：独立审计对比、团队分工看板与 Git 任务交接
+argument-hint: '[compare|brief|resume] [参数]'
 ---
 
-执行 agentdiff 服务控制(控制器: ctl.py):
+AgentDiff 为纯本地离线 CLI（不启动 HTTP 服务），常用入口：
 
-1. 按参数执行: `python ctl.py ${ARGUMENTS:-start}`
-2. start 自动: 健康检查 → 后台拉起(加载 secrets.env) → 浏览器开直播页(锁定最近 run)
-3. **启用三件事(逐项过, 缺哪项引导哪项)**:
-   ① **技能库**: `curl 127.0.0.1:18096/api/skills` 看库; 空库/缺货时提供两个选项——
-      a) GitHub 导入(问用户要仓库链接, POST /api/skills/import-url {url, cat})
-      b) 粘贴 SKILL.md(POST /api/skills/import {text}); 推荐仓库: Leonxlnx/taste-skill, ythx-101/live-panel-skill
-   ② **key**: `curl /api/setup` 看缺哪些; 提示用户填进 repo 根 secrets.env(绝不写进仓库), 填完 ctl.py stop+start 生效
-   ③ **免费模型雷达**: `curl /api/models/free` 报告 OpenRouter $0 与 opencode zen 免费档;
-      用户点头就用 POST /api/providers/adopt 一键接入 light 档(opencode 免费档免 key 即用)
-4. 编排需求: 优先 agentdiff_* MCP 工具(MCP 未连本会话时 curl /api/run 同效); "停掉"→ ctl.py stop
+1. **独立审计认知分歧对比**：
+   - 比较指定文件：`agentdiff team compare ../a.md ../b.md --format html --output ../audit.html`
+   - 比较共享审计目录：`agentdiff team compare`（读取 `TEAM/audits/*.md`）
+   - 导出语义分组输入包：`agentdiff team compare ../a.md ../b.md --format prompt --output ../packet.json`
+2. **团队分工与变更复核**：
+   - 初始化个人计划：`agentdiff team init --goal "<目标>" --watch <路径> --owner <名字>`
+   - 查看看板：`agentdiff team brief [--shared|--local] [--member <名字>]`
+   - 共享计划与刷新快照：`agentdiff team share` / `agentdiff team refresh`
+3. **跨设备/智能体 Git 任务交接**：
+   - 扫描依赖预览：`agentdiff handoff discover --workspace . --task <任务名> --plan <plan.json>`
+   - 保存/恢复交接：`agentdiff handoff save --task <任务名> --done "..." --next "..."` / `agentdiff handoff resume --task <任务名>`
+4. **本地 stdio MCP**：`agentdiff mcp`（仅提供 `agentdiff_team` 与 `agentdiff_handoff`）。

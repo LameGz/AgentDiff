@@ -59,7 +59,7 @@ python -m app.main handoff save --workspace $project --task export --after '<版
 python -m app.main handoff discover --workspace . --task self-audit --plan docs/examples/agentdiff-dependencies.json
 ```
 
-对提交 `64b2b79` 运行时，`service` 的实现文件 `app/projects.py` 第 37 行导入 `tree` 的输出 `app/project_tree.py`。前端 `routing` 也通过路径别名导入了 `styles` 的输出。
+运行后，`sources` 的实现文件 `app/audit_sources.py` 导入 `utils` 的输出 `app/core_utils.py`，`audit-view` 的实现文件 `app/audit_render.py` 导入 `render` 的输出 `app/team_render.py`。
 
 | 字段 | 用法 |
 |---|---|
@@ -150,4 +150,4 @@ MCP 使用启动时所在工作区，推荐每个项目显式配置独立的 `AG
 - 未提交、已暂存和未跟踪文件会触发复核。索引中的 `assume-unchanged` 或 `skip-worktree` 可能隐藏本地改动，即使 Git 状态干净也会标记为 `dirty` 并要求复核，包括使用这些标记的稀疏检出。工具不会修改索引。Git 忽略的文件和环境依赖不在检查范围内。源端存在未提交工作时，在源端处理并重新保存一份干净的交接，或人工核对。仅拷贝摘要无法搬运代码。
 - 这里的隔离只影响这项工具对记录的选择。它不创建操作系统沙箱，也不清理其他客户端已读到的上下文。原有项目、运行和任务执行流程保持独立。
 
-[项目设计计划书](./superpowers/plans/2026-12-12-task-impact.md) · [四项目对照](./handoff-comparison.md) · [交接测试](../tests/test_handoff.py) · [影响判断测试](../tests/test_handoff_impact.py)
+[四项目对照](./handoff-comparison.md) · [交接测试](../tests/test_handoff.py) · [影响判断测试](../tests/test_handoff_impact.py)

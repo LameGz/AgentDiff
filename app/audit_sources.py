@@ -6,14 +6,15 @@ from pathlib import Path
 import re
 
 from . import handoff_git as git, team_store as store
-from .project_check_registry import digest, safe_relative
-from .project_context import _sensitive, _safe_text
+from .core_utils import credential_line, digest, is_sensitive_path as _sensitive, safe_relative
 from .team_updates import validate_text
 
 MAX_REPORTS = 16
 MAX_BYTES = 32 * 1024
 MAX_CLAIMS = 256
 MAX_REFS = 256
+REANCHOR = ('提交历史已分叉（history_diverged，可能经过 squash 或 rebase）。'
+            '请按当前 HEAD 重新核对结论和引用，将报告头的 at: <HEAD> 填为完整提交 ID。')
 
 # Plain path:line[-end] or GitHub's path#Lline[-Lend]. Never follow URLs.
 _LOCATION = re.compile(
@@ -26,6 +27,7 @@ _SECTION = re.compile(r'^(?:#{1,6}\s+(.+)|\*\*([^*]+?)\*\*[:：]?)$')
 _INHERIT = re.compile(r'(?:同文件|同一文件|same file)\s*(?:第|:)?\s*\x60?(\d{1,7})(?:[-–—](\d{1,7}))?', re.I)
 _SHORT_RANGE = re.compile(r'[。；;]\s*\x60(\d{1,7})[-–—](\d{1,7})\x60')
 _LITERAL = re.compile(r'([A-Za-z_][A-Za-z_0-9]{0,60})\s*=\s*(-?\d{1,16}|[Tt]rue|[Ff]alse)')
+_ASSERTION = re.compile(r'(?<![\w.])' + _LITERAL.pattern + r'(?![\w.]|\s*[-+*/%|&^<>=])')
 
 
 def _references(line, previous):
@@ -47,8 +49,11 @@ def _references(line, previous):
 
 def parse(text, filename):
     """One claim per nonempty Markdown line. A source is never a command or a model prompt."""
-    if not isinstance(text, str) or len(text.encode('utf-8')) > MAX_BYTES or not _safe_text(text):
-        raise ValueError('审计文件超过 32 KiB 或含疑似凭据')
+    if not isinstance(text, str) or len(text.encode('utf-8')) > MAX_BYTES:
+        raise ValueError('审计文件应为不超过 32 KiB 的文本')
+    suspect = credential_line(text)
+    if suspect is not None:
+        raise ValueError(f'审计文件第 {suspect} 行含疑似凭据')
     filename = validate_text(filename, 160)
     text = text.replace('\r\n', '\n').lstrip('\ufeff')
     fields, rows = {}, []
@@ -215,8 +220,8 @@ def _check(ref, data, claim):
     # return the source value. This says nothing about the effective runtime value.
     if first == last and ref['path'].endswith('.py'):
         literal = _LITERAL.fullmatch(block[0].partition('#')[0].strip())
-        assertion = _LOCATION.sub('', claim['text']).replace(chr(96), '').strip(' .。')
-        asserted = _LITERAL.fullmatch(assertion)
+        assertion = _LOCATION.sub(' ', claim['text']).replace(chr(96), ' ').strip(' .。')
+        asserted = _ASSERTION.search(assertion) if assertion.count('=') == 1 else None
         if literal and asserted and asserted[1] == literal[1]:
             ref['literal'] = 'same' if asserted[2].lower() == literal[2].lower() else 'different'
     return 'matched' if quote else 'located'
@@ -231,17 +236,22 @@ def verify(repo, reports):
     except ValueError:
         data = None
     changes = {'': set(), repo.head: set()}
+    diverged = set()
     for report in reports:
         at = report['at']
         if at not in changes:
             try:
                 changes[at] = {p for p in git.changed_paths(repo.root, at, repo.head) if not store.metadata(p)}
-            except ValueError:
+            except ValueError as exc:
+                if str(exc) == 'history_diverged':
+                    diverged.add(at)
                 changes[at] = None
         changed = changes[at]
         changed_names = {p.rsplit('/', 1)[-1] for p in changed or ()}
         for claim in report['claims']:
             refs = claim['evidence']
+            if at in diverged:
+                claim.update(reason='history_diverged', guidance=REANCHOR)
             stale = changed is None or bool(changed and not refs)
             for ref in refs:
                 if changed is None or data is None:

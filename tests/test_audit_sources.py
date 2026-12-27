@@ -5,7 +5,7 @@ import subprocess
 import pytest
 
 from app import audit_sources as sources
-from app import team_store
+from app import audit_render, team_compare, team_store
 
 
 def git(repo, *args):
@@ -69,6 +69,14 @@ def test_invalid_input_does_not_echo_report(body):
     assert 'sk-' not in str(err.value)
 
 
+@pytest.mark.parametrize('body', ['by: A\r\n\r\n> {}', 'safe\n~~~\n{}\n~~~', 'by: A\napi_key=\n{}'])
+def test_credential_error_names_line_but_never_value(body):
+    secret = 'sk-' + 'x' * 30
+    with pytest.raises(ValueError, match='第 3 行含疑似凭据') as err:
+        sources.parse(body.format(secret), 'test.md')
+    assert secret not in str(err.value)
+
+
 def test_only_real_source_lines_match_and_source_never_echoed(repo):
     head = git(repo, 'rev-parse', 'HEAD')
     claims = check(repo, '实现不重试。 src/worker.py:2\nquote: return False\n'
@@ -104,6 +112,24 @@ def test_recheck_invalidates_only_the_changed_source_or_unknown_version(repo):
     assert changed['stale'] and changed['evidence'][0]['status'] == 'changed'
     missing, = check(repo, body, '9' * 40)
     assert missing['stale'] and missing['evidence'][0]['status'] == 'unavailable'
+    assert 'history_diverged' not in str(missing)
+
+
+def test_rewritten_history_never_confirms_evidence_until_report_is_rechecked(repo, tmp_path):
+    before = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'commit', '--amend', '-qm', 'squash')
+    path = tmp_path / 'report.md'
+    body = 'at: {}\n\nretry disabled src/worker.py:2\nno reference'
+    path.write_text(body.format(before), encoding='utf-8')
+    result = team_compare.compare(repo, [path])
+    assert result['counts']['stale'] == 2
+    assert all(c['reason'] == 'history_diverged' for c in result['claims'])
+    assert result['claims'][0]['evidence'][0]['status'] == 'unavailable'
+    assert not team_compare.compare(repo, [path], prompt=True)['claims']
+    for text in (audit_render.markdown(result), audit_render.html(result)):
+        assert 'squash' in text and 'rebase' in text and 'at: &lt;HEAD&gt;' in text
+    path.write_text(body.format(git(repo, 'rev-parse', 'HEAD')), encoding='utf-8')
+    assert not team_compare.compare(repo, [path])['stale']
 
 
 def test_no_sensitive_files_or_arbitrary_paths(repo):
@@ -133,6 +159,17 @@ def test_direct_literal_checks_do_not_evaluate_expressions_or_echo_source(repo):
     assert [r['evidence'][0].get('literal') for r in rows] == [
         'same', 'different', 'different', None, None, None]
     assert 'MAX_JOBS = 4' not in str(rows)
+
+
+def test_one_unambiguous_constant_can_have_surrounding_prose(repo):
+    (repo / 'src/album.py').write_text('MAX_JOBS = 4  # private\n')
+    head = commit(repo)
+    statements = ['默认并发 MAX_JOBS=4', '采用 MAX_JOBS = 3 开始处理', 'OTHER=4',
+                  'MAX_JOBS=4 OTHER=5', 'MAX_JOBS=4 MAX_JOBS=4', 'MAX_JOBS=4.5',
+                  'MAX_JOBS=4 + 1', 'obj.MAX_JOBS=4', 'MAX_JOBS==4', 'MAX_JOBS=4ms']
+    claims = check(repo, '\n'.join(f'{s} src/album.py:1' for s in statements), head)
+    assert [c['evidence'][0].get('literal') for c in claims] == ['same', 'different'] + [None] * 8
+    assert 'private' not in str(claims)
 
 
 def test_markdown_source_headings_and_inherited_location(repo):
