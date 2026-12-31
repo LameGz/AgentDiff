@@ -2,6 +2,21 @@
 
 所有重要变更记录在此。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.5.1] · 2026-12-31
+
+### 四模型实战压测驱动的 P0/P1 加固
+
+- **消除验证与测试建议中的假通过 / 漏报**：
+  - `check_continue._suggest_test_command` 移除 JS/TS 危险的 `test <path>` 兜底（POSIX 内建 `test` 恒返回 0），改为探测 `package.json` 中的 `vitest`/`jest`，未知运行器时不伪造命令；并对 `next_commands` 按目标测试文件去重，同时不让过期 `partial_run` 压掉整文件重跑建议。
+  - `workspace_graph.build_import_graph` 将已删除路径（含 `--base` 模式下的已提交删除）保留在解析候选表中，消除“删模块即让调用方在反向影响里隐身”的假阴性；同时按闭包计算 `coverage_complete`，不再因无关超大文件污染整个仓库的验证完整度。
+  - `workspace_graph.test_integrity_warnings` 纳入整文件删除的测试文件（含 `--base` 已提交删除）、未跟踪新测试文件、`pytestmark = pytest.mark.skip`、`conftest.py` 中的 `collect_ignore`/skip 及 Jest `.only`/`.only.each`/`fit`/`fdescribe` 告警，并在 `--base` 模式下改为单次 `git diff <base>` 避免重复计数。
+  - `verify_store` 校验 `--timeout` 范围（1–3600 s）、Windows 下通过 `shutil.which` 解析 `.cmd`/`.bat` 垫片（保持 `shell=False`）、正确剥离 `python -m pytest` 解释器前缀避免误判 `-m` 为筛选参数、识别 `-kfoo` 紧贴短参和 `tests/` 尾斜杠目录、仅已知测试运行器无参运行时绑定仓库测试、非测试命令与空覆盖统一标为 `unscoped`（不再误判 `fresh`）、超时时刷新失败状态。
+- **消除噪音与边缘文案问题**：
+  - 区分未跟踪缓存产物（`__pycache__` / `.pytest_cache` / `.pyc` / 未跟踪 `build`/`dist` 等）与 Git 已跟踪源码（不再误过滤 `src/build/tool.py`），且 `is_test_path` 排除 `tests/conftest.py`、`__init__.py` 等非用例辅助文件。
+  - `worktree_collisions` 改用 `--untracked-files=all`，并在 `worktree list` 或兄弟 worktree 读取失败/超时时降级跳过并标记 `worktrees_truncated`。
+  - `continue show` 在存在超限/隐藏改动文件时返回 `uncertain`，并在存在失败/过期/未测项时清晰提示“现场指纹一致，可续作；验证待补”；HTML 报告补齐静态覆盖提示并修复仅改文档时的空态文案；文本截断补充总数提示。
+- **审计报告中文格式容错**（`app/audit_sources.py`）：支持中文头别名（`由:`/`作者:`、`提交:`/`版本:`、`任务:`）与 `引用:` 行（兼容单对反引号包裹），以及同文件紧邻逗号多行段（如 `app/foo.py:17-21, 213-219`）与逐段精准匹配。
+
 ## [0.5.0] · 2026-12-31
 
 ### 面向一人多 AI（OPC）与小项目的日常闭环

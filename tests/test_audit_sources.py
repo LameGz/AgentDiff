@@ -208,3 +208,20 @@ def test_removed_or_reassigned_short_name_cannot_be_used_as_confirmed_evidence(r
     commit(repo)
     only, = check(repo, '实现 worker.py:1', head)
     assert only['stale']
+
+
+def test_chinese_headers_quotes_and_comma_ranges_parse_cleanly(repo):
+    head = git(repo, 'rev-parse', 'HEAD')
+    raw = (
+        f'由：GLM-5.4\n提交：{head}\n\n'
+        '## 现状\n'
+        '- 多段引用核验 — src/worker.py:1, 2\n'
+        '引用：`return False`\n'
+    )
+    report = sources.parse(raw, 'glm.md')
+    assert report['by'] == 'GLM-5.4' and report['at'] == head
+    sources.verify(team_store.Checkout(repo), [report])
+    claim, = report['claims']
+    assert [(e['start'], e['end'], e['status']) for e in claim['evidence']] == [
+        (1, 1, 'located'), (2, 2, 'matched'),
+    ]

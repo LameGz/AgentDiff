@@ -20,13 +20,39 @@ _NOTE_FIELDS = ('goal', 'done', 'next', 'decision', 'blocker')
 _MAX_CONTINUE_BYTES = 256 * 1024
 
 
-def _suggest_test_command(path: str) -> str:
+def _detect_js_runner(root: Path) -> str | None:
+    raw = wgraph._read_regular_bytes(root / 'package.json', 65536)
+    if not raw:
+        return None
+    try:
+        pkg = json.loads(raw.decode('utf-8-sig'))
+    except (UnicodeError, ValueError, RecursionError):
+        return None
+    if not isinstance(pkg, dict):
+        return None
+    deps = set()
+    for field in ('devDependencies', 'dependencies'):
+        if isinstance(pkg.get(field), dict):
+            deps.update(pkg[field].keys())
+    scripts_text = ' '.join(str(v) for v in (pkg.get('scripts') or {}).values()) if isinstance(pkg.get('scripts'), dict) else ''
+    if 'vitest' in deps or 'vitest' in scripts_text:
+        return 'vitest'
+    if 'jest' in deps or 'jest' in scripts_text:
+        return 'jest'
+    return None
+
+
+def _suggest_test_command(path: str, js_runner: str | None = None) -> str | None:
     low = path.lower()
     if low.endswith('.py'):
         return f'pytest {path}'
     if low.endswith('.dart'):
         return f'dart test {path}'
-    return f'test {path}'
+    if js_runner == 'vitest':
+        return f'npx vitest run {path}'
+    if js_runner == 'jest':
+        return f'npx jest {path}'
+    return None
 
 
 def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
@@ -37,45 +63,65 @@ def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
     impact = wgraph.reverse_impact(root, snap, graph)
     verifications = verify_store.evaluate(root, snap)
     integrity = wgraph.test_integrity_warnings(root, snap)
-    collisions = wgraph.worktree_collisions(root, snap, graph, impact)
+    collisions, worktrees_truncated = wgraph.worktree_collisions(root, snap, graph, impact)
+    js_runner = _detect_js_runner(root)
 
     fresh_verified_tests: set[str] = set()
+    partial_verified_tests: set[str] = set()
     raw_by_id = {r.get('id'): r for r in verify_store.load_records(snap['gitdir'])}
     for rec in verifications:
         if rec['status'] != 'fresh':
             continue
         targets = rec.get('targets') or []
+        dest = partial_verified_tests if rec.get('partial_run') else fresh_verified_tests
         if targets:
-            fresh_verified_tests.update(targets)
+            dest.update(targets)
         else:
             raw = raw_by_id.get(rec['id']) or {}
-            fresh_verified_tests.update(
+            dest.update(
                 p for p in (raw.get('covered_files') or {}) if wgraph.is_test_path(p)
             )
 
     affected_tests = []
     for item in impact['affected_tests']:
-        entry = dict(item, verified=item['file'] in fresh_verified_tests)
+        is_verified = item['file'] in fresh_verified_tests
+        entry = dict(item, verified=is_verified)
+        if not is_verified and item['file'] in partial_verified_tests:
+            entry['partial_verified'] = True
         affected_tests.append(entry)
     untested_tests = [t for t in affected_tests if not t['verified']]
 
     stale_verifications = [r for r in verifications if r['status'] in ('stale', 'spec_changed')]
     failed_verifications = [r for r in verifications if r['status'] == 'failed']
+    unscoped_verifications = [r for r in verifications if r['status'] == 'unscoped']
     fresh_verifications = [r for r in verifications if r['status'] == 'fresh']
 
     next_commands: list[str] = []
     seen_cmd: set[str] = set()
+    covered_by_cmd: set[str] = set()
 
-    def add_cmd(cmd: str) -> None:
+    def add_cmd(cmd: str | None, targets: list[str] | None = None) -> None:
         if cmd and cmd not in seen_cmd and len(next_commands) < 6:
             seen_cmd.add(cmd)
             next_commands.append(cmd)
+            if targets:
+                covered_by_cmd.update(targets)
 
-    for rec in stale_verifications + failed_verifications:
+    rerun_candidates = sorted(
+        stale_verifications + failed_verifications,
+        key=lambda r: (1 if r.get('partial_run') else 0, -(r.get('ts') or 0)),
+    )
+    for rec in rerun_candidates:
+        targets = rec.get('targets') or []
+        if targets and all(t in covered_by_cmd for t in targets):
+            continue
         if rec.get('command'):
-            add_cmd(' '.join(rec['command']))
+            # Only a full-file verification suppresses suggesting the full test file later.
+            add_cmd(' '.join(rec['command']), [] if rec.get('partial_run') else targets)
     for t in untested_tests:
-        add_cmd(_suggest_test_command(t['file']))
+        if t['file'] in covered_by_cmd:
+            continue
+        add_cmd(_suggest_test_command(t['file'], js_runner), [t['file']])
 
     counts = dict(
         changed_files=len(snap['changed_files']),
@@ -87,6 +133,7 @@ def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
         fresh_verifications=len(fresh_verifications),
         stale_verifications=len(stale_verifications),
         failed_verifications=len(failed_verifications),
+        unscoped_verifications=len(unscoped_verifications),
         integrity_warnings=len(integrity),
         worktree_collisions=len(collisions),
     )
@@ -97,6 +144,7 @@ def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
         base=snap['base'],
         dirty=snap['dirty'],
         hidden_dirty=snap['hidden_dirty'],
+        fingerprint_uncertain=snap['fingerprint_uncertain'],
         fingerprint=snap['fingerprint'],
         changed_files=snap['changed_files'],
         dirty_files=snap['dirty_files'],
@@ -107,8 +155,10 @@ def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
         committed_changes=snap['committed_changes'],
         scanned_files=impact['scanned_files'],
         truncated=impact['truncated'],
+        oversize_files=impact.get('oversize_files', []),
         depth_limited=impact['depth_limited'],
         partial_files=impact['partial_files'],
+        worktrees_truncated=worktrees_truncated,
         changed_symbols=impact['changed_symbols'],
         direct_importers=impact['direct_importers'],
         transitive_importers=impact['transitive_importers'],
@@ -117,6 +167,7 @@ def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
         verifications=dict(
             stale=stale_verifications,
             failed=failed_verifications,
+            unscoped=unscoped_verifications,
             fresh=fresh_verifications,
         ),
         integrity_warnings=integrity,
@@ -124,6 +175,21 @@ def check(workspace: str | Path = '.', *, base: str | None = None) -> dict:
         next_commands=next_commands,
         counts=counts,
     )
+
+
+def _coverage_notes(report: dict) -> list[str]:
+    notes = []
+    if report.get('truncated'):
+        notes.append('仓库扫描达到 512 文件或 8 MiB 预算上限')
+    if report.get('oversize_files'):
+        notes.append(f'{len(report["oversize_files"])} 个文件超过 256 KiB 或不可读')
+    if report.get('depth_limited'):
+        notes.append('部分调用链超过 4 跳')
+    if report.get('partial_files'):
+        notes.append(f'{len(report["partial_files"])} 个文件含动态/未解析导入')
+    if report.get('worktrees_truncated'):
+        notes.append('部分兄弟 worktree 超过数量上限或读取超时未检查')
+    return notes
 
 
 def format_check_text(report: dict) -> str:
@@ -160,7 +226,8 @@ def format_check_text(report: dict) -> str:
 
     stale = report['verifications']['stale']
     failed = report['verifications']['failed']
-    if stale or failed:
+    unscoped = report['verifications'].get('unscoped', [])
+    if stale or failed or unscoped:
         lines += ['', '## 已有验证需要复核']
         for rec in stale:
             spec_tag = f' [Spec {rec["spec"]["ref"]}]' if rec.get('spec') else ''
@@ -169,7 +236,10 @@ def format_check_text(report: dict) -> str:
             if rec.get('command'):
                 lines.append(f'  重跑: {" ".join(rec["command"])}')
         for rec in failed:
-            lines.append(f'- [上次失败 exit={rec["exit_code"]}] {rec["label"]}')
+            tag = '上次超时' if rec.get('timed_out') else f'上次失败 exit={rec["exit_code"]}'
+            lines.append(f'- [{tag}] {rec["label"]}')
+        for rec in unscoped:
+            lines.append(f'- [未绑定文件] {rec["label"]} — 未覆盖任何源码文件，不计入有效验证')
 
     if report['changed_files']:
         lines += ['', '## 改动与反向影响']
@@ -178,7 +248,9 @@ def format_check_text(report: dict) -> str:
             sym_str = '；'.join(f'{k}: {", ".join(v)}' for k, v in report['changed_symbols'].items())
             lines.append(f'- Python 变化函数: {sym_str}')
         if report['direct_importers']:
-            lines.append('- 直接调用方:')
+            total = len(report['direct_importers'])
+            suffix = f'（仅显示前 20 / 共 {total} 条）' if total > 20 else ''
+            lines.append(f'- 直接调用方{suffix}:')
             for r in report['direct_importers'][:20]:
                 tag = ''
                 if r.get('symbol_status') == 'matched':
@@ -187,39 +259,40 @@ def format_check_text(report: dict) -> str:
                     tag = ' [导入同文件其他符号，可后查]'
                 lines.append(f'  - {r["file"]}:{r["line"]} <- {r["imports"]}{tag}')
         if report['transitive_importers']:
-            lines.append('- 间接波及:')
+            total = len(report['transitive_importers'])
+            suffix = f'（仅显示前 15 / 共 {total} 条）' if total > 15 else ''
+            lines.append(f'- 间接波及{suffix}:')
             for r in report['transitive_importers'][:15]:
                 lines.append(f'  - {r["file"]}（{r["hop"]} 跳，经 {" -> ".join(r["via"])}）')
     else:
         lines += ['', '当前没有未提交改动。如需比较分支累计变化，可运行 `agentdiff check --base main`。']
 
     if report['affected_tests']:
-        lines += ['', '## 受影响测试']
+        total = len(report['affected_tests'])
+        suffix = f'（仅显示前 20 / 共 {total} 条）' if total > 20 else ''
+        lines += ['', f'## 受影响测试{suffix}']
         for t in report['affected_tests'][:20]:
-            mark = '已验证' if t['verified'] else '未验证'
+            mark = '已验证' if t['verified'] else ('部分验证' if t.get('partial_verified') else '未验证')
             prio = '后查' if t['priority'] == 'later' else '优先'
             extra = f'（经 {t["via"]}）' if t.get('via') else '（直接修改）'
             lines.append(f'- [{mark} · {prio}] {t["file"]}{extra}')
 
     if report['verifications']['fresh']:
-        lines += ['', f'## 当前有效验证（{len(report["verifications"]["fresh"])}）']
+        total = len(report['verifications']['fresh'])
+        suffix = f'（仅显示前 10 / 共 {total} 条）' if total > 10 else f'（{total}）'
+        lines += ['', f'## 当前有效验证{suffix}']
         for rec in report['verifications']['fresh'][:10]:
             spec_tag = f' [Spec {rec["spec"]["ref"]}]' if rec.get('spec') else ''
-            lines.append(f'- [有效] {rec["label"]}{spec_tag}（覆盖 {rec["covered_count"]} 个文件）')
+            part_tag = ' · 部分用例' if rec.get('partial_run') else ''
+            lines.append(f'- [有效{part_tag}] {rec["label"]}{spec_tag}（覆盖 {rec["covered_count"]} 个文件）')
 
     if report['next_commands']:
         lines += ['', '## 建议下一步验证']
         for cmd in report['next_commands']:
             lines.append(f'  {cmd}')
 
-    if report['truncated'] or report['depth_limited'] or report['partial_files']:
-        notes = []
-        if report['truncated']:
-            notes.append('仓库扫描达到文件/字节上限')
-        if report['depth_limited']:
-            notes.append('部分调用链超过 4 跳')
-        if report['partial_files']:
-            notes.append(f'{len(report["partial_files"])} 个文件含动态/未解析导入')
+    notes = _coverage_notes(report)
+    if notes:
         lines += ['', f'> 静态覆盖提示：{"；".join(notes)}。未命中不等于绝对安全。']
 
     return '\n'.join(lines) + '\n'
@@ -243,7 +316,7 @@ def format_check_html(report: dict) -> str:
         items = ''.join(f'<li><b>{_h(w["file"])}</b> · {_h(w["summary"])}</li>' for w in report['integrity_warnings'])
         blocks.append(f'<article class="alert"><h2>测试完整性提醒</h2><ul>{items}</ul></article>')
 
-    stale = report['verifications']['stale'] + report['verifications']['failed']
+    stale = report['verifications']['stale'] + report['verifications']['failed'] + report['verifications'].get('unscoped', [])
     if stale:
         items = ''.join(
             f'<li><b>{_h(r["label"])}</b> · {_h(r["status"])} · '
@@ -264,7 +337,7 @@ def format_check_html(report: dict) -> str:
 
     if report['affected_tests']:
         items = ''.join(
-            f'<li><b>{"已验证" if t["verified"] else "未验证"}</b> · <code>{_h(t["file"])}</code></li>'
+            f'<li><b>{"已验证" if t["verified"] else ("部分验证" if t.get("partial_verified") else "未验证")}</b> · <code>{_h(t["file"])}</code></li>'
             for t in report['affected_tests']
         )
         blocks.append(f'<article><h2>受影响测试</h2><ul>{items}</ul></article>')
@@ -274,7 +347,14 @@ def format_check_html(report: dict) -> str:
         blocks.append(f'<article><h2>建议下一步验证</h2><pre>{cmds}</pre></article>')
 
     if not blocks:
-        blocks.append('<article><p>当前工作区干净，未发现失效验证或碰撞风险。</p></article>')
+        if report['dirty'] or c['changed_files'] > 0:
+            blocks.append('<article><p>工作区存在改动，但未发现受影响的源码调用方、失效验证或碰撞风险。</p></article>')
+        else:
+            blocks.append('<article><p>当前工作区干净，未发现失效验证或碰撞风险。</p></article>')
+
+    notes = _coverage_notes(report)
+    if notes:
+        blocks.append(f'<article><p>静态覆盖提示：{_h("；".join(notes))}。未命中不等于绝对安全。</p></article>')
 
     summary = (f'改动 {c["changed_files"]} · 直接调用方 {c["direct_importers"]} · '
                f'受影响测试 {c["affected_tests"]}（未验证 {c["untested_tests"]}） · '
@@ -348,6 +428,7 @@ def continue_save(
         head=snap['head'],
         dirty=snap['dirty'],
         hidden_dirty=snap['hidden_dirty'],
+        fingerprint_uncertain=snap['fingerprint_uncertain'],
         fingerprint=snap['fingerprint'],
         dirty_files=snap['dirty_files'],
         file_hashes=snap['file_hashes'],
@@ -413,6 +494,7 @@ def continue_show(workspace: str | Path = '.', *, task: str = 'default') -> dict
 
     old_facts = saved['facts']
     notes = _validate_notes(saved['notes'])
+    uncertain = bool(snap['fingerprint_uncertain'] or old_facts.get('fingerprint_uncertain'))
     matched = (
         old_facts.get('fingerprint') == snap['fingerprint']
         and old_facts.get('branch') == snap['branch']
@@ -435,9 +517,11 @@ def continue_show(workspace: str | Path = '.', *, task: str = 'default') -> dict
             newly_stale_verifications=now_stale,
         )
 
+    status = 'drifted' if not matched else ('uncertain' if uncertain else 'ready')
     return dict(
-        status='ready' if matched else 'drifted',
-        dirty_matched=matched and snap['dirty'],
+        status=status,
+        dirty_matched=matched and not uncertain and snap['dirty'],
+        fingerprint_uncertain=uncertain,
         task=task,
         saved_at=saved.get('saved_at'),
         saved_notes=notes,
@@ -451,10 +535,21 @@ def format_continue_text(result: dict) -> str:
     """Human-readable continuation brief separating verified facts from advisory notes."""
     status = result['status']
     facts = result['live_facts']
+    c = facts['counts']
     head_short = facts['head'][:10] if facts['head'] else '(unborn)'
     lines = [f'# AgentDiff continue ({result["task"]}) · {status}']
     if result.get('dirty_matched'):
-        lines[-1] += '（脏工作区指纹完全一致，可直接续作）'
+        needs_verify = (
+            c['stale_verifications'] > 0 or c['failed_verifications'] > 0
+            or c['untested_tests'] > 0 or c['integrity_warnings'] > 0
+            or c['fresh_verifications'] == 0
+        )
+        if needs_verify:
+            lines[-1] += '（现场指纹一致，可续作；验证待补）'
+        else:
+            lines[-1] += '（脏工作区指纹完全一致，可直接续作）'
+    elif status == 'uncertain':
+        lines[-1] += '（含超限或隐藏改动文件，指纹无法完全确认）'
     lines += [
         '',
         '## 硬事实（工具实时读取）',

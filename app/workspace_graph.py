@@ -25,17 +25,48 @@ _ASSERT_LINE = re.compile(
 )
 _SKIP_LINE = re.compile(
     r'@pytest\.mark\.(?:skip|skipif|xfail)\b|@unittest\.skip|\bpytest\.(?:skip|xfail)\s*\(|'
-    r'\b(?:test|it|describe)\.skip\s*\(|\b(?:xit|xdescribe|xtest)\s*\(|skip\s*:\s*true\b'
+    r'\bpytestmark\s*=.*\b(?:skip|skipif|xfail)\b|'
+    r'\b(?:test|it|describe)\.(?:skip|only)(?:\.each)?\s*\(|\b(?:xit|xdescribe|xtest|fit|fdescribe)\s*\(|'
+    r'\bskip\s*:\s*true\b'
 )
-_TEST_FILE_RE = re.compile(
-    r'(?:^|/)(?:tests?|__tests__)/|(?:^|/)test_[^/]+\.py$|_test\.py$|'
-    r'\.(?:test|spec)\.[cm]?[jt]sx?$|_test\.dart$',
-    re.I,
-)
+_CONFTEST_SKIP = re.compile(r'\bcollect_ignore(?:_glob)?\s*=')
+_ALWAYS_ARTIFACT_DIRS = frozenset({'__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache'})
+_UNTRACKED_ARTIFACT_DIRS = _ALWAYS_ARTIFACT_DIRS | frozenset({
+    '.tox', '.nox', 'node_modules', '.dart_tool', '.next', 'dist', 'build',
+})
+_ARTIFACT_SUFFIXES = ('.pyc', '.pyo', '.pyd', '.class', '.o', '.obj')
+_NON_TEST_PY_NAMES = frozenset({'conftest.py', '__init__.py', 'setup.py', 'helpers.py', 'fixtures.py'})
+_JS_TEST_RE = re.compile(r'\.(?:test|spec)\.[cm]?[jt]sx?$', re.I)
+
+
+def is_ignored_artifact(path: str, *, tracked: bool = False) -> bool:
+    if not isinstance(path, str):
+        return True
+    parts = path.replace('\\', '/').split('/')
+    blocked_dirs = _ALWAYS_ARTIFACT_DIRS if tracked else _UNTRACKED_ARTIFACT_DIRS
+    if any(part in blocked_dirs for part in parts):
+        return True
+    low = parts[-1].lower()
+    return low.endswith(_ARTIFACT_SUFFIXES)
 
 
 def is_test_path(path: str) -> bool:
-    return bool(_TEST_FILE_RE.search(path))
+    if not isinstance(path, str) or is_ignored_artifact(path):
+        return False
+    low = path.replace('\\', '/').lower()
+    base = posixpath.basename(low)
+    suffix = posixpath.splitext(base)[1]
+    if suffix not in handoff_imports.SUPPORTED:
+        return False
+    if suffix == '.py':
+        if base in _NON_TEST_PY_NAMES:
+            return False
+        return base.startswith('test_') or base.endswith('_test.py')
+    if suffix == '.dart':
+        return base.endswith('_test.dart')
+    if _JS_TEST_RE.search(base):
+        return True
+    return '/__tests__/' in ('/' + low) and not base.startswith(('setup.', 'index.', 'helpers.'))
 
 
 def file_sha256(path: Path, limit: int = _MAX_FILE_BYTES) -> str | None:
@@ -86,7 +117,8 @@ def _parse_porcelain_z(raw: bytes) -> dict[str, set[str]]:
         except UnicodeDecodeError:
             continue
         rel = safe_relative(rel)
-        if not rel or store.metadata(rel) or is_sensitive_path(rel):
+        is_untracked = (x == '?' and y == '?')
+        if not rel or store.metadata(rel) or is_sensitive_path(rel) or is_ignored_artifact(rel, tracked=not is_untracked):
             continue
         if x == '?' and y == '?':
             untracked.add(rel)
@@ -129,6 +161,7 @@ def working_snapshot(workspace: str | Path = '.', *, base: str | None = None) ->
 
     base_oid = None
     committed_changes: list[str] = []
+    committed_deleted: set[str] = set()
     if base:
         if not head:
             raise ValueError('当前仓库尚无提交，无法按 --base 比较')
@@ -138,18 +171,31 @@ def working_snapshot(workspace: str | Path = '.', *, base: str | None = None) ->
         base_oid = resolved.stdout.strip().decode('ascii')
         committed_changes = [
             p for p in git.changed_paths(root, base_oid, head)
-            if not store.metadata(p) and not is_sensitive_path(p)
+            if not store.metadata(p) and not is_sensitive_path(p) and not is_ignored_artifact(p, tracked=True)
         ]
+        for p in committed_changes:
+            if not (root / p).exists() and p not in parsed['added']:
+                committed_deleted.add(p)
 
     dirty_files = sorted(parsed['modified'] | parsed['added'] | parsed['deleted'])
+    all_deleted = sorted(parsed['deleted'] | committed_deleted)
     changed_files = sorted(set(dirty_files) | set(committed_changes))
     file_hashes: dict[str, str] = {}
+    fingerprint_uncertain = hidden_dirty
     for rel in dirty_files:
         if rel in parsed['deleted']:
             file_hashes[rel] = '<deleted>'
         else:
             sha = file_sha256(root / rel)
-            file_hashes[rel] = sha if sha is not None else '<unreadable>'
+            if sha is not None:
+                file_hashes[rel] = sha
+            else:
+                fingerprint_uncertain = True
+                try:
+                    st = (root / rel).lstat()
+                    file_hashes[rel] = f'<unreadable:{st.st_size}:{st.st_mtime_ns}>'
+                except OSError:
+                    file_hashes[rel] = '<unreadable>'
 
     dirty = bool(dirty_files) or hidden_dirty
     fingerprint = digest([head, sorted(file_hashes.items()), hidden_dirty])
@@ -161,10 +207,11 @@ def working_snapshot(workspace: str | Path = '.', *, base: str | None = None) ->
         base=base_oid,
         dirty=dirty,
         hidden_dirty=hidden_dirty,
+        fingerprint_uncertain=fingerprint_uncertain,
         fingerprint=fingerprint,
         modified=sorted(parsed['modified']),
         added=sorted(parsed['added']),
-        deleted=sorted(parsed['deleted']),
+        deleted=all_deleted,
         untracked=sorted(parsed['untracked']),
         staged=sorted(parsed['staged']),
         unstaged=sorted(parsed['unstaged']),
@@ -185,7 +232,8 @@ def _repo_file_set(root: Path, snap: dict) -> set[str]:
             rel = item.decode('utf-8')
         except UnicodeDecodeError:
             continue
-        if safe_relative(rel) == rel and not store.metadata(rel) and not is_sensitive_path(rel):
+        if (safe_relative(rel) == rel and not store.metadata(rel)
+                and not is_sensitive_path(rel) and not is_ignored_artifact(rel, tracked=True)):
             files.add(rel)
     files.update(snap['untracked'])
     files.difference_update(snap['deleted'])
@@ -206,17 +254,19 @@ def _ancestor_in(source: str, files: set[str], target_name: str) -> str | None:
 def build_import_graph(root: Path, snap: dict) -> dict:
     """Scan supported live files in the checkout to build forward & reverse import graphs."""
     files = _repo_file_set(root, snap)
+    # Include deleted paths in the resolution table so importers of a deleted module stay visible.
+    known_files = files | set(snap['deleted'])
     supported = sorted(
         p for p in files
         if posixpath.splitext(p)[1].lower() in handoff_imports.SUPPORTED
     )
-    truncated = False
+    budget_truncated = False
     if len(supported) > _MAX_SCAN_FILES:
         # Prioritize changed files and tests first so budgets cover the hot path.
         changed_set = set(snap['changed_files'])
         supported.sort(key=lambda p: (0 if p in changed_set else 1 if is_test_path(p) else 2, p))
         supported = supported[:_MAX_SCAN_FILES]
-        truncated = True
+        budget_truncated = True
 
     config_cache: dict[str, bytes | None] = {}
 
@@ -231,14 +281,18 @@ def build_import_graph(root: Path, snap: dict) -> dict:
     forward: dict[str, list[tuple[str, int]]] = {}
     reverse: dict[str, list[tuple[str, int]]] = defaultdict(list)
     partial_files: list[str] = []
+    oversize_files: list[str] = []
     python_bytes: dict[str, bytes] = {}
     total_bytes = 0
     scanned = 0
 
     for rel in supported:
         raw = _read_regular_bytes(root / rel, _MAX_FILE_BYTES)
-        if raw is None or total_bytes + len(raw) > _MAX_SCAN_BYTES:
-            truncated = True
+        if raw is None:
+            oversize_files.append(rel)
+            continue
+        if total_bytes + len(raw) > _MAX_SCAN_BYTES:
+            budget_truncated = True
             continue
         total_bytes += len(raw)
         scanned += 1
@@ -252,7 +306,7 @@ def build_import_graph(root: Path, snap: dict) -> dict:
         suffix = posixpath.splitext(rel)[1].lower()
         tsconfig = get_config(_ancestor_in(rel, files, 'tsconfig.json')) if suffix not in ('.py', '.dart') else None
         pubspec = get_config(_ancestor_in(rel, files, 'pubspec.yaml')) if suffix == '.dart' else None
-        edges, partial = handoff_imports.imports(rel, source, files, '', tsconfig=tsconfig, pubspec=pubspec)
+        edges, partial = handoff_imports.imports(rel, source, known_files, '', tsconfig=tsconfig, pubspec=pubspec)
         forward[rel] = edges
         if partial:
             partial_files.append(rel)
@@ -264,8 +318,10 @@ def build_import_graph(root: Path, snap: dict) -> dict:
 
     return dict(
         files=files,
+        known_files=known_files,
         scanned=scanned,
-        truncated=truncated,
+        truncated=budget_truncated,
+        oversize_files=sorted(set(oversize_files)),
         forward=forward,
         reverse=dict(reverse),
         partial_files=sorted(set(partial_files)),
@@ -274,14 +330,14 @@ def build_import_graph(root: Path, snap: dict) -> dict:
 
 
 def forward_closure(graph: dict, seeds: list[str], *, max_hops: int = _MAX_HOPS) -> tuple[set[str], bool]:
-    """Return all files transitively imported by `seeds` (including `seeds` themselves)."""
+    """Return all files transitively imported by `seeds`, with per-closure completeness."""
     visited: set[str] = set()
     queue: deque[tuple[str, int]] = deque()
     for seed in seeds:
         if seed in graph['files'] and seed not in visited:
             visited.add(seed)
             queue.append((seed, 0))
-    partial_set = set(graph['partial_files'])
+    partial_set = set(graph['partial_files']) | set(graph.get('oversize_files', ()))
     complete = not graph['truncated']
     while queue:
         current, hop = queue.popleft()
@@ -399,6 +455,7 @@ def reverse_impact(root: Path, snap: dict, graph: dict | None = None) -> dict:
     return dict(
         scanned_files=graph['scanned'],
         truncated=graph['truncated'],
+        oversize_files=graph.get('oversize_files', []),
         depth_limited=depth_limited,
         partial_files=graph['partial_files'],
         changed_symbols={k: sorted(v) for k, v in sorted(changed_syms.items())},
@@ -410,56 +467,83 @@ def reverse_impact(root: Path, snap: dict, graph: dict | None = None) -> dict:
 
 
 def test_integrity_warnings(root: Path, snap: dict) -> list[dict]:
-    """Inspect Git diffs of modified test files for dropped assertions or newly added skips."""
-    changed_tests = [
-        p for p in snap['changed_files']
-        if is_test_path(p) and p not in set(snap['deleted'])
-    ]
-    if not changed_tests:
-        return []
+    """Inspect deleted, untracked, and modified test files for dropped assertions or skips/only."""
+    deleted_set = set(snap['deleted'])
+    untracked_set = set(snap['untracked'])
     warnings: list[dict] = []
-    diff_specs: list[list[str]] = []
-    if snap['base'] and snap['head']:
-        diff_specs.append(['diff', '--no-ext-diff', '--no-textconv', '--unified=0', snap['base'], snap['head'], '--'])
-    if snap['head']:
-        diff_specs.append(['diff', '--no-ext-diff', '--no-textconv', '--unified=0', 'HEAD', '--'])
-    else:
-        diff_specs.append(['diff', '--no-ext-diff', '--no-textconv', '--unified=0', '--cached', '--'])
 
-    for rel in changed_tests:
+    for rel in sorted(p for p in snap['changed_files'] if is_test_path(p) or posixpath.basename(p).lower() == 'conftest.py'):
+        is_conftest = posixpath.basename(rel).lower() == 'conftest.py'
+        if rel in deleted_set:
+            if is_conftest:
+                continue
+            warnings.append(dict(
+                file=rel,
+                deleted_file=True,
+                removed_assertions=0,
+                added_assertions=0,
+                added_skips=0,
+                summary='测试文件被整文件删除，请确认并非绕过回归',
+            ))
+            continue
+
+        if rel in untracked_set:
+            raw = _read_regular_bytes(root / rel, _MAX_FILE_BYTES)
+            if raw is None or b'\0' in raw:
+                continue
+            text = raw.decode('utf-8-sig', errors='replace')
+            added_skips = sum(
+                1 for line in text.splitlines()
+                if _SKIP_LINE.search(line) or (is_conftest and _CONFTEST_SKIP.search(line))
+            )
+            if added_skips:
+                warnings.append(dict(
+                    file=rel,
+                    deleted_file=False,
+                    removed_assertions=0,
+                    added_assertions=0,
+                    added_skips=added_skips,
+                    summary=f'新增未跟踪测试含 {added_skips} 处 skip/xfail/only',
+                ))
+            continue
+
+        if snap['base']:
+            # Single diff from base directly against the live working tree avoids double-counting.
+            spec = ['diff', '--no-ext-diff', '--no-textconv', '--unified=0', snap['base'], '--']
+        elif snap['head']:
+            spec = ['diff', '--no-ext-diff', '--no-textconv', '--unified=0', 'HEAD', '--']
+        else:
+            spec = ['diff', '--no-ext-diff', '--no-textconv', '--unified=0', '--cached', '--']
+
+        try:
+            res = git._run(root, *spec, rel)
+        except ValueError:
+            continue
+        if res.returncode != 0 or not res.stdout:
+            continue
         removed_asserts = 0
         added_asserts = 0
         added_skips = 0
-        seen_diff = False
-        for spec in diff_specs:
-            res = git._run(root, *spec, rel)
-            if res.returncode != 0 or not res.stdout:
+        for line in res.stdout.decode('utf-8', errors='replace').splitlines():
+            if line.startswith(('+++', '---', '@@')):
                 continue
-            seen_diff = True
-            text = res.stdout.decode('utf-8', errors='replace')
-            for line in text.splitlines():
-                if line.startswith(('+++', '---', '@@')):
-                    continue
-                if line.startswith('-'):
-                    if _ASSERT_LINE.search(line[1:]):
-                        removed_asserts += 1
-                elif line.startswith('+'):
-                    if _ASSERT_LINE.search(line[1:]):
-                        added_asserts += 1
-                    if _SKIP_LINE.search(line[1:]):
-                        added_skips += 1
-            if snap['head'] and not snap['base']:
-                break  # `git diff HEAD -- <file>` already covers both staged and unstaged edits.
-        if not seen_diff:
-            continue
+            if line.startswith('-'):
+                if not is_conftest and _ASSERT_LINE.search(line[1:]):
+                    removed_asserts += 1
+            elif line.startswith('+'):
+                if not is_conftest and _ASSERT_LINE.search(line[1:]):
+                    added_asserts += 1
+                if _SKIP_LINE.search(line[1:]) or (is_conftest and _CONFTEST_SKIP.search(line[1:])):
+                    added_skips += 1
         reasons = []
         if removed_asserts > added_asserts:
             reasons.append(f'断言净减少 {removed_asserts - added_asserts} 处（删 {removed_asserts} / 增 {added_asserts}）')
         if added_skips:
-            reasons.append(f'新增 {added_skips} 处 skip/xfail')
+            reasons.append(f'新增 {added_skips} 处 skip/xfail/only' + ('（含 collect_ignore）' if is_conftest else ''))
         if reasons:
             warnings.append(dict(
                 file=rel,
+                deleted_file=False,
                 removed_assertions=removed_asserts,
                 added_assertions=added_asserts,
                 added_skips=added_skips,
@@ -468,11 +552,16 @@ def test_integrity_warnings(root: Path, snap: dict) -> list[dict]:
     return warnings
 
 
-def worktree_collisions(root: Path, snap: dict, graph: dict, impact: dict) -> list[dict]:
+def worktree_collisions(root: Path, snap: dict, graph: dict, impact: dict) -> tuple[list[dict], bool]:
     """Check sibling Git worktrees on this machine for direct or dependency-level file overlaps."""
-    res = git._run(root, 'worktree', 'list', '--porcelain')
-    if res.returncode != 0 or not res.stdout:
-        return []
+    try:
+        res = git._run(root, 'worktree', 'list', '--porcelain')
+    except ValueError:
+        return [], True
+    if res.returncode != 0:
+        return [], True
+    if not res.stdout:
+        return [], False
     worktrees: list[dict] = []
     current: dict = {}
     for line in res.stdout.decode('utf-8', errors='replace').splitlines():
@@ -500,21 +589,30 @@ def worktree_collisions(root: Path, snap: dict, graph: dict, impact: dict) -> li
 
     collisions: list[dict] = []
     checked = 0
+    truncated = False
     for wt in worktrees:
-        if checked >= _MAX_WORKTREES:
-            break
         try:
             wt_path = Path(wt['path']).resolve()
         except OSError:
             continue
         if wt_path == root or not wt_path.is_dir():
             continue
+        if checked >= _MAX_WORKTREES:
+            truncated = True
+            break
         checked += 1
-        st = git._run(
-            wt_path, 'status', '--porcelain=v1', '-z', '--no-renames',
-            '--untracked-files=normal', '--ignore-submodules=none',
-        )
-        if st.returncode != 0 or not st.stdout:
+        try:
+            st = git._run(
+                wt_path, 'status', '--porcelain=v1', '-z', '--no-renames',
+                '--untracked-files=all', '--ignore-submodules=none',
+            )
+        except ValueError:
+            truncated = True
+            continue
+        if st.returncode != 0:
+            truncated = True
+            continue
+        if not st.stdout:
             continue
         parsed = _parse_porcelain_z(st.stdout)
         other_dirty = parsed['modified'] | parsed['added'] | parsed['deleted']
@@ -531,4 +629,4 @@ def worktree_collisions(root: Path, snap: dict, graph: dict, impact: dict) -> li
                 downstream_overlap=downstream,
                 upstream_overlap=upstream,
             ))
-    return collisions
+    return collisions, truncated

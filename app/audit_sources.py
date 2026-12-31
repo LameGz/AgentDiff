@@ -20,12 +20,19 @@ REANCHOR = ('提交历史已分叉（history_diverged，可能经过 squash 或 
 _LOCATION = re.compile(
     r'(?<![\w./:\\-])(?P<path>(?:[A-Za-z]:)?[\w./\\@+-]{1,256})'
     r'(?::|#L)(?P<start>\d{1,7})(?:[-–—]L?(?P<end>\d{1,7}))?(?![\w–—-])')
-_HEADER = re.compile(r'^(by|task|at):\s*(.*)$', re.I)
+_HEADER = re.compile(r'^(by|task|at|由|作者|提交|版本|任务)\s*[:：]\s*(.*)$', re.I)
+_HEADER_ALIAS = {'由': 'by', '作者': 'by', '提交': 'at', '版本': 'at', '任务': 'task'}
+_QUOTE_PREFIX = re.compile(r'^(?:quote|引用)\s*[:：]\s*(.*)$', re.I)
 _VERSION = re.compile(r'(?:版本核对[：:]\s*)?HEAD\s*(?:为|[=:：])\s*\x60?([a-f0-9]{7,64})\x60?[。.]?', re.I)
 _BULLET = re.compile(r'^(?:[-+*]|\d+[.)、])\s+')
 _SECTION = re.compile(r'^(?:#{1,6}\s+(.+)|\*\*([^*]+?)\*\*[:：]?)$')
 _INHERIT = re.compile(r'(?:同文件|同一文件|same file)\s*(?:第|:)?\s*\x60?(\d{1,7})(?:[-–—](\d{1,7}))?', re.I)
 _SHORT_RANGE = re.compile(r'[。；;]\s*\x60(\d{1,7})[-–—](\d{1,7})\x60')
+_COMMA_RANGE = re.compile(
+    r',\s*(\d{1,7})(?:[-–—](\d{1,7}))?(?![\w–—-]|'
+    r'(?:\s*(?:秒|毫秒|分钟|小时|次|条|个|页|行|字节|ms\b|s\b|m\b|h\b|[KMGT]i?B\b|=)))',
+    re.I,
+)
 _LITERAL = re.compile(r'([A-Za-z_][A-Za-z_0-9]{0,60})\s*=\s*(-?\d{1,16}|[Tt]rue|[Ff]alse)')
 _ASSERTION = re.compile(r'(?<![\w.])' + _LITERAL.pattern + r'(?![\w.]|\s*[-+*/%|&^<>=])')
 
@@ -44,6 +51,11 @@ def _references(line, previous):
         else:
             continue
         refs.append(dict(path=previous, start=int(first), end=int(last or first)))
+        if match.re is _LOCATION:
+            pos = match.end()
+            while (extra := _COMMA_RANGE.match(line, pos)) is not None:
+                refs.append(dict(path=previous, start=int(extra[1]), end=int(extra[2] or extra[1])))
+                pos = extra.end()
     return refs
 
 
@@ -70,7 +82,8 @@ def parse(text, filename):
                 continue
             field = _HEADER.fullmatch(line)
             if field:
-                key = field[1].lower()
+                raw_key = field[1].lower()
+                key = _HEADER_ALIAS.get(raw_key, raw_key)
                 if key in fields:
                     raise ValueError('审计报告头部重复')
                 fields[key] = validate_text(field[2], 80)
@@ -95,10 +108,11 @@ def parse(text, filename):
             section = (title[1] or title[2]).strip('：: ')
             previous = ''
             continue
-        if line.lower().startswith('quote:'):
-            if not rows or len(rows[-1]['evidence']) != 1 or rows[-1].get('quote'):
-                raise ValueError('quote 只能跟在带有一处代码引用的结论后')
-            rows[-1]['quote'] = validate_text(line[6:], 400)
+        quote_match = _QUOTE_PREFIX.fullmatch(line)
+        if quote_match:
+            if not rows or not rows[-1]['evidence'] or rows[-1].get('quote'):
+                raise ValueError('quote 只能跟在带有代码引用的结论后')
+            rows[-1]['quote'] = validate_text(quote_match[1], 400)
             continue
         if len(rows) >= MAX_CLAIMS:
             raise ValueError('审计结论过多，请分批比较')
@@ -212,8 +226,26 @@ def _check(ref, data, claim):
     if not any(line.strip() for line in block):
         return 'blank'
     quote = claim.get('quote')
-    if quote and not any(quote in line for line in block):
-        return 'quote_mismatch'
+    quote_matched = False
+    if quote:
+        needles = [quote]
+        if len(quote) >= 3 and quote[0] == quote[-1] == '\x60' and quote.count('\x60') == 2:
+            needles.append(quote[1:-1])
+        if any(n in line for n in needles for line in block):
+            quote_matched = True
+        else:
+            # Only mark quote_mismatch if NO cited range across the claim contains the quote.
+            other_matched = False
+            for r in claim['evidence']:
+                if r is ref:
+                    continue
+                other_lines = data.get(r['path'])
+                if (other_lines is not None and 1 <= r['start'] <= r['end'] <= len(other_lines)
+                        and any(n in line for n in needles for line in other_lines[r['start'] - 1:r['end']])):
+                    other_matched = True
+                    break
+            if not other_matched:
+                return 'quote_mismatch'
     if not claim['at']:
         return 'unpinned'
     # Test only simple, whole-line Python constants. Never evaluate source, or
@@ -224,7 +256,7 @@ def _check(ref, data, claim):
         asserted = _ASSERTION.search(assertion) if assertion.count('=') == 1 else None
         if literal and asserted and asserted[1] == literal[1]:
             ref['literal'] = 'same' if asserted[2].lower() == literal[2].lower() else 'different'
-    return 'matched' if quote else 'located'
+    return 'matched' if quote_matched else 'located'
 
 
 def verify(repo, reports):

@@ -6,8 +6,10 @@ MCP and read-only checks never execute arbitrary commands.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 from tempfile import NamedTemporaryFile
 import time
@@ -85,24 +87,84 @@ def _read_spec_ref(root: Path, spec_ref: str) -> dict:
     )
 
 
-def _extract_command_targets(root: Path, command: list[str], repo_files: set[str]) -> list[str]:
+_FILTER_FLAGS = frozenset({'-k', '-m', '-t', '--testNamePattern', '--grep', '--lf', '--last-failed', '-g'})
+_SHORT_FILTER_PREFIXES = ('-k', '-m', '-t', '-g')
+_DIRECT_RUNNERS = frozenset({'pytest', 'py.test', 'vitest', 'jest', 'mocha', 'ava'})
+_PY_EXECUTABLES = re.compile(r'^(?:python(?:\d+(?:\.\d+)?)?|py)(?:\.exe)?$', re.I)
+_PKG_RUNNERS = frozenset({'npm', 'pnpm', 'yarn', 'bun', 'npx', 'dart', 'flutter', 'cargo', 'go'})
+_PY_TEST_MODULES = frozenset({'pytest', 'unittest'})
+
+
+def _runner_args(command: list[str]) -> tuple[list[str], bool]:
+    """Strip interpreter launcher prefix (e.g. `python -m pytest`) and classify whether this is a test runner."""
+    if not command:
+        return [], False
+    exe = Path(command[0]).name.lower()
+    stem = exe.removesuffix('.exe').removesuffix('.cmd').removesuffix('.bat')
+    if stem in _DIRECT_RUNNERS:
+        return command[1:], True
+    if _PY_EXECUTABLES.fullmatch(exe):
+        idx = 1
+        while idx < len(command) and command[idx].startswith('-') and command[idx] not in ('-m', '-c'):
+            idx += 1
+        if idx + 1 < len(command) and command[idx] == '-m':
+            mod = command[idx + 1].split('.', 1)[0].lower()
+            return command[idx + 2:], mod in _PY_TEST_MODULES
+        if idx < len(command) and command[idx] == '-c':
+            return [], False
+        return command[idx:], False
+    if stem in _PKG_RUNNERS:
+        sub = command[1].lower() if len(command) > 1 else ''
+        if sub in ('test', 'vitest', 'jest', 'mocha') or (sub == 'run' and len(command) > 2 and 'test' in command[2].lower()):
+            return command[2:], True
+        return command[1:], False
+    return command[1:], False
+
+
+def _extract_command_targets(
+    root: Path, command: list[str], repo_files: set[str],
+) -> tuple[list[str], bool, bool, bool]:
+    args, is_test_runner = _runner_args(command)
     targets: list[str] = []
-    for arg in command[1:]:
-        if not arg or arg.startswith('-'):
+    partial_run = False
+    targets_truncated = False
+    for arg in args:
+        if not arg:
             continue
-        # Strip pytest node selector like tests/test_a.py::test_fn
-        candidate = arg.split('::', 1)[0].replace('\\', '/').removeprefix('./')
+        if (arg in _FILTER_FLAGS
+                or any(arg.startswith(flag + '=') for flag in _FILTER_FLAGS)
+                or (len(arg) > 2 and arg[:2] in _SHORT_FILTER_PREFIXES and not arg.startswith('--'))):
+            partial_run = True
+            continue
+        if arg.startswith('-'):
+            continue
+        if '::' in arg:
+            partial_run = True
+        candidate = arg.split('::', 1)[0].replace('\\', '/').removeprefix('./').rstrip('/')
         rel = safe_relative(candidate)
         if not rel or is_sensitive_path(rel):
             continue
         if rel in repo_files:
             targets.append(rel)
             continue
-        prefix = rel.rstrip('/') + '/'
+        prefix = rel + '/'
         dir_hits = sorted(f for f in repo_files if f.startswith(prefix) and wgraph.is_test_path(f))
         if dir_hits:
+            if len(dir_hits) > 32:
+                targets_truncated = True
             targets.extend(dir_hits[:32])
-    return sorted(set(targets))
+    return sorted(set(targets)), partial_run, targets_truncated, is_test_runner
+
+
+def _resolve_executable(command: list[str]) -> list[str]:
+    """Resolve Windows .cmd/.bat shims (like npm/npx) without enabling shell=True."""
+    if os.name != 'nt' or not command:
+        return list(command)
+    exe = command[0]
+    if os.path.sep in exe or (os.path.altsep and os.path.altsep in exe):
+        return list(command)
+    resolved = shutil.which(exe)
+    return [resolved, *command[1:]] if resolved else list(command)
 
 
 def run_and_record(
@@ -117,6 +179,8 @@ def run_and_record(
     """Execute an explicit user-supplied CLI command and persist its covered-file fingerprints."""
     if not isinstance(command, list) or not command or not all(isinstance(c, str) and c for c in command):
         raise ValueError('请提供要执行的验证命令，例如：agentdiff verify -- pytest tests/test_a.py')
+    if type(timeout) is not int or not 1 <= timeout <= 3600:
+        raise ValueError('--timeout 须为 1–3600 之间的整数秒')
     joined = ' '.join(command)
     if not safe_text(joined):
         raise ValueError('验证命令含疑似凭据，拒绝记录')
@@ -125,11 +189,13 @@ def run_and_record(
     root = snap['root']
     spec_info = _read_spec_ref(root, spec_ref) if spec_ref else None
     label = validate_text(name, 120) if name else (spec_info['ref'] if spec_info else joined[:120])
+    record_id = digest([label, command])[:16]
 
     started = time.time()
+    timed_out = False
     try:
         proc = subprocess.run(
-            command,
+            _resolve_executable(command),
             cwd=str(root),
             shell=False,
             timeout=timeout,
@@ -138,7 +204,8 @@ def run_and_record(
         )
         exit_code = proc.returncode
     except subprocess.TimeoutExpired:
-        raise ValueError(f'验证命令超时（>{timeout}s）') from None
+        timed_out = True
+        exit_code = -1
     except OSError as exc:
         raise ValueError(f'无法启动验证命令：{exc.strerror or exc}') from None
     duration_ms = int((time.time() - started) * 1000)
@@ -146,16 +213,32 @@ def run_and_record(
     # Re-snapshot after execution in case tests generated or touched files.
     after_snap = wgraph.working_snapshot(root)
     graph = wgraph.build_import_graph(root, after_snap)
-    cmd_targets = _extract_command_targets(root, command, graph['files'])
+    cmd_targets, partial_run, targets_truncated, is_test_runner = _extract_command_targets(
+        root, command, graph['files']
+    )
     if cmd_targets:
         covered_paths, complete = wgraph.forward_closure(graph, cmd_targets)
+        if targets_truncated:
+            complete = False
+    elif is_test_runner:
+        # Broad test runner (e.g. bare `pytest`): bind dirty files, or repo tests when clean.
+        dirty_seeds = [p for p in after_snap['dirty_files'] if p not in set(after_snap['deleted'])]
+        if dirty_seeds:
+            seeds = dirty_seeds
+            covered_paths, complete = wgraph.forward_closure(graph, seeds)
+            for rel in seeds:
+                if rel in graph['files']:
+                    covered_paths.add(rel)
+        else:
+            all_tests = sorted(f for f in graph['files'] if wgraph.is_test_path(f))
+            seeds = all_tests[:64]
+            covered_paths, complete = wgraph.forward_closure(graph, seeds)
+            if len(all_tests) > 64 or not all_tests:
+                complete = False
     else:
-        # Broad command (e.g. bare `pytest`): bind current non-deleted dirty files and their forward closure.
-        seeds = [p for p in after_snap['dirty_files'] if p not in set(after_snap['deleted'])]
-        covered_paths, complete = wgraph.forward_closure(graph, seeds)
-        for rel in seeds:
-            if rel in graph['files']:
-                covered_paths.add(rel)
+        # Arbitrary non-test command with no explicit file targets (e.g. `python -c pass`):
+        # never fabricate test coverage; record as unscoped.
+        covered_paths, complete = set(), False
 
     covered_files: dict[str, str] = {}
     for rel in sorted(covered_paths):
@@ -165,18 +248,20 @@ def run_and_record(
         else:
             complete = False
 
-    record_id = digest([label, command])[:16]
     record = dict(
         id=record_id,
         label=label,
         command=list(command),
         exit_code=exit_code,
+        timed_out=timed_out,
         ts=round(time.time(), 3),
         duration_ms=duration_ms,
         head=after_snap['head'],
         branch=after_snap['branch'],
         dirty=after_snap['dirty'],
         targets=cmd_targets,
+        partial_run=partial_run,
+        targets_truncated=targets_truncated,
         covered_files=covered_files,
         coverage_complete=complete,
     )
@@ -188,7 +273,10 @@ def run_and_record(
     if len(records) > MAX_RECORDS:
         records = records[-MAX_RECORDS:]
     _save_records(after_snap['gitdir'], records)
-    return dict(record, status='fresh' if exit_code == 0 else 'failed')
+    if timed_out:
+        raise ValueError(f'验证命令超时（>{timeout}s），已标记该验证失败')
+    status = 'failed' if exit_code != 0 else ('unscoped' if not covered_files else 'fresh')
+    return dict(record, status=status)
 
 
 def evaluate(workspace: str | Path = '.', snap: dict | None = None) -> list[dict]:
@@ -220,6 +308,8 @@ def evaluate(workspace: str | Path = '.', snap: dict | None = None) -> list[dict
 
         if rec.get('exit_code') != 0:
             status = 'failed'
+        elif not covered:
+            status = 'unscoped'
         elif changed:
             status = 'stale'
         elif spec_changed:
@@ -232,12 +322,15 @@ def evaluate(workspace: str | Path = '.', snap: dict | None = None) -> list[dict
             label=rec.get('label', ''),
             command=rec.get('command', []),
             exit_code=rec.get('exit_code'),
+            timed_out=bool(rec.get('timed_out', False)),
             ts=rec.get('ts'),
             duration_ms=rec.get('duration_ms'),
             head=rec.get('head', ''),
             branch=rec.get('branch', ''),
             dirty=rec.get('dirty', False),
             targets=rec.get('targets', []),
+            partial_run=bool(rec.get('partial_run', False)),
+            targets_truncated=bool(rec.get('targets_truncated', False)),
             covered_count=len(covered),
             coverage_complete=rec.get('coverage_complete', False),
             spec=spec,
@@ -245,7 +338,7 @@ def evaluate(workspace: str | Path = '.', snap: dict | None = None) -> list[dict
             changed_files=sorted(changed),
             spec_changed=spec_changed,
         ))
-    order = {'stale': 0, 'spec_changed': 1, 'failed': 2, 'fresh': 3}
+    order = {'stale': 0, 'spec_changed': 1, 'failed': 2, 'unscoped': 3, 'fresh': 4}
     evaluated.sort(key=lambda r: (order.get(r['status'], 9), -(r.get('ts') or 0)))
     return evaluated
 
