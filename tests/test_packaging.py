@@ -80,7 +80,7 @@ def test_user_home_posix_fallback(monkeypatch, tmp_path):
 
 def test_cli_subcommands_are_core_only():
     choices = set(main_mod.build_parser()._subparsers._group_actions[0].choices)  # noqa: SLF001
-    assert choices == {"team", "handoff", "mcp"}
+    assert choices == {"check", "verify", "continue", "team", "handoff", "mcp"}
 
 
 def test_cli_requires_subcommand():
@@ -101,7 +101,7 @@ def test_mcp_is_pure_local_stdio_with_core_tools_only():
     for forbidden in ("fastapi", "uvicorn", "18096", "urllib.request", "subprocess", "wmic"):
         assert forbidden not in src
     names = {tool["name"] for tool in mcp.TOOLS}
-    assert names == {"agentdiff_team", "agentdiff_handoff"}
+    assert names == {"agentdiff_check", "agentdiff_continue", "agentdiff_team", "agentdiff_handoff"}
 
 
 def test_root_mcp_server_is_thin_shell():

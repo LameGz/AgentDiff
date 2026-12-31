@@ -58,15 +58,23 @@ class Scan:
         return dict(self.summary(), tasks=tasks)
 
 
-def _tsconfig(source, files):
+def _ancestor(source, files, target_name):
     directory = posixpath.dirname(source)
     while True:
-        config = posixpath.join(directory, 'tsconfig.json')
+        config = posixpath.join(directory, target_name)
         if config in files:
             return config
         if not directory:
             return None
         directory = posixpath.dirname(directory)
+
+
+def _tsconfig(source, files):
+    return _ancestor(source, files, 'tsconfig.json')
+
+
+def _pubspec(source, files):
+    return _ancestor(source, files, 'pubspec.yaml')
 
 
 class _Sources:
@@ -100,16 +108,21 @@ class _Sources:
             return
         configs = {name: _tsconfig(name, self.files) for name in requested
                    if not name.lower().endswith(('.py', '.dart'))}
-        self.load([*requested, *sorted(set(configs.values()) - {None})])
+        pubspecs = {name: _pubspec(name, self.files) for name in requested
+                    if name.lower().endswith('.dart')}
+        self.load([*requested, *sorted((set(configs.values()) | set(pubspecs.values())) - {None})])
         for name in requested:
             config = configs.get(name)
-            if name not in self.raw or (config and config not in self.raw):
+            pubspec = pubspecs.get(name)
+            if (name not in self.raw or (config and config not in self.raw)
+                    or (pubspec and pubspec not in self.raw)):
                 self.parsed[name] = ([], 'snapshot_limit')
                 continue
             try:
                 targets, partial = handoff_imports.imports(
                     name, self.raw[name].decode('utf-8-sig'), self.files, self.prefix,
-                    tsconfig=(config, self.raw[config]) if config else None)
+                    tsconfig=(config, self.raw[config]) if config else None,
+                    pubspec=(pubspec, self.raw[pubspec]) if pubspec else None)
                 self.parsed[name] = (targets, 'unresolved_import' if partial else '')
             except (UnicodeError, ValueError, SyntaxError, RecursionError):
                 self.parsed[name] = ([], 'parse_error')

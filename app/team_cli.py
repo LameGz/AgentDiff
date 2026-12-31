@@ -12,11 +12,13 @@ def register(sub):
     brief = actions.add_parser('brief', help='只读查看分歧、分工和影响范围，优先读取共享计划')
     compare = actions.add_parser('compare', help='对比独立的 Markdown 审计，自动发现认知分歧与证据缺口')
     update = actions.add_parser('update', help='新增一份记录，写入 TEAM/ 需要 --shared')
+    decide = actions.add_parser('decide', help='确认团队约定 key=value，写入 TEAM/ 需要 --shared')
     refresh = actions.add_parser('refresh', help='刷新 TEAM/README.md 静态快照')
-    for command in (init, share, brief, compare, update, refresh):
+    for command in (init, share, brief, compare, update, decide, refresh):
         command.add_argument('--workspace', default='.', help='目标 Git 工作区')
-    for command in (init, update):
+    for command in (init, update, decide):
         command.add_argument('--shared', action='store_true', help='显式写入可提交的 TEAM/')
+    decide.add_argument('pairs', nargs='+', help='要确认的决定 key=value，可传多个')
     source = init.add_mutually_exclusive_group(required=True)
     source.add_argument('--plan', help='团队计划 JSON 文件')
     source.add_argument('--goal', help='单任务目标，与 --watch 一起使用')
@@ -81,7 +83,16 @@ def execute(options):
                 raise ValueError('--assume 须为不重复的 key=value')
             values[key] = value
         args['assumptions'] = values
-    commands = dict(init=team.init, share=team.share, update=team.update, refresh=team.refresh, brief=team.brief)
+    if action == 'decide':
+        values = {}
+        for pair in args.pop('pairs') or []:
+            key, sep, value = pair.partition('=')
+            if not sep or key in values:
+                raise ValueError('decide 须为不重复的 key=value')
+            values[key] = value
+        args['decisions'] = values
+    commands = dict(init=team.init, share=team.share, update=team.update, decide=team.decide,
+                    refresh=team.refresh, brief=team.brief)
     result = commands[action](**args)
     if fmt == 'json':
         return json.dumps(result, ensure_ascii=False, indent=2)

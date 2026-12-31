@@ -211,3 +211,39 @@ def test_alias_requires_ancestor_config_and_cannot_escape_workspace():
     result, partial = imports('b/x.ts', "import '@/../../a/src/button'", files, 'b',
                               tsconfig=('b/tsconfig.json', raw))
     assert partial and ('a/src/button.tsx', 1) not in result
+
+
+def test_python_src_layout_wildcard_and_dynamic_importlib():
+    from app.handoff_imports import imports
+    files = {'src/pkg/__init__.py', 'src/pkg/a.py', 'src/pkg/b.py', 'pkg/__init__.py', 'pkg/mod.py'}
+    assert imports('src/pkg/a.py', 'from pkg import b\n', files) == (
+        [('pkg/__init__.py', 1), ('src/pkg/__init__.py', 1), ('src/pkg/b.py', 1)], False)
+    src_only = {'src/pkg/__init__.py', 'src/pkg/a.py', 'src/pkg/b.py'}
+    assert imports('src/pkg/a.py', 'from pkg import b\n', src_only) == (
+        [('src/pkg/__init__.py', 1), ('src/pkg/b.py', 1)], False)
+    star_found, star_partial = imports('main.py', 'from pkg import *\n', {'pkg/__init__.py', 'pkg/mod.py'})
+    assert star_found == [('pkg/__init__.py', 1)] and star_partial is True
+    dyn_found, dyn_partial = imports(
+        'main.py', "import importlib\nimportlib.import_module('pkg.mod')\n",
+        {'main.py', 'pkg/__init__.py', 'pkg/mod.py'})
+    assert dyn_found == [('pkg/mod.py', 2)] and dyn_partial is False
+    unk_found, unk_partial = imports(
+        'main.py', 'import importlib\nimportlib.import_module(name)\n',
+        {'main.py', 'pkg/__init__.py', 'pkg/mod.py'})
+    assert unk_found == [] and unk_partial is True
+
+
+def test_dart_self_package_import_and_jsonc_tsconfig():
+    from app.handoff_imports import imports
+    dart_files = {'pubspec.yaml', 'lib/a.dart', 'lib/b.dart'}
+    pubspec = ('pubspec.yaml', b'name: my_app\nversion: 1.0.0\n')
+    assert imports('lib/a.dart', "import 'package:my_app/b.dart';\nimport 'package:gal/gal.dart';\n",
+                   dart_files, pubspec=pubspec) == ([('lib/b.dart', 1), ('pubspec.yaml', 1)], False)
+    assert imports('lib/a.dart', "import 'package:my_app/missing.dart';\n",
+                   dart_files, pubspec=pubspec) == ([], True)
+
+    jsonc = b'{\n  // path aliases\n  "compilerOptions": { /* comment */ "paths": { "@/*": ["./src/*"] } }\n}'
+    ts_files = {'web/tsconfig.json', 'web/src/button.tsx'}
+    assert imports('web/index.ts', "import '@/button'", ts_files, 'web',
+                   tsconfig=('web/tsconfig.json', jsonc)) == (
+        [('web/src/button.tsx', 1), ('web/tsconfig.json', 1)], False)

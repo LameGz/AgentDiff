@@ -166,9 +166,7 @@ def _report(repo, mode, plan, events, member=''):
         hit = baseline if baseline['status'] == 'unavailable' else review.impact(revision, ident)
         impact = hit['status']
         diverged = hit.get('reason') == 'history_diverged'
-        stale = impact not in ('unchanged', 'unaffected') or dirty
-        if dirty:
-            issues.append('有未提交或隐藏的改动，仅分析已提交代码')
+        stale = impact not in ('unchanged', 'unaffected')
         if impact == 'unavailable' and not diverged:
             issues.append('历史不可核对或超出分析上限，请核对基线和提交')
         elif impact == 'unknown':
@@ -332,8 +330,29 @@ def update(workspace='.', *, task, by, state, note, shared=False, after=None,
     candidate = _report(repo, mode, plan, events)
     row = next(t for t in candidate['tasks'] if t['id'] == task)
     if state in ('submitted', 'accepted'):
+        if repo.dirty():
+            raise ValueError('暂不能提交或验收。工作区有未提交或隐藏的改动，请先提交后再记录证据')
         if row['status'] != state:
             raise ValueError('暂不能提交或验收。' + '。'.join(row['issues']))
         event['basis'] = row['basis']
     store.save_update(folder, ident, format_update(event))
     return dict(id=ident, task=task, mode=mode, state=state, status=row['status'], at=repo.head)
+
+
+def decide(workspace='.', *, decisions, shared=False):
+    """Confirm one or more key=value team decisions without hand-editing plan.json."""
+    if not isinstance(decisions, dict) or not decisions:
+        raise ValueError('请提供至少一项 key=value 决定')
+    repo = store.Checkout(workspace)
+    mode = 'shared' if shared else 'local'
+    folder = repo.location(mode)
+    if not folder.is_dir():
+        raise ValueError('没有对应计划。写入 TEAM 需要显式 --shared')
+    plan = store.normalize(store.load(folder / 'plan.json'))
+    merged = dict(plan['decisions'])
+    merged.update(decisions)
+    plan['decisions'] = store.validate_assumptions(merged)
+    store.save_plan(folder, plan)
+    report = _report(repo, mode, plan, store.load_events(folder))
+    return dict(mode=mode, decisions=plan['decisions'],
+                unresolved_disagreements=len(report['disagreements']))

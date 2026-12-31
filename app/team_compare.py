@@ -17,7 +17,7 @@ def _reconcile(rules, semantic):
     for item in semantic:
         if item['id'] in known:
             continue
-        if item['status'] == 'consensus':
+        if item['status'] == 'consensus' or item.get('reason') == 'polarity_suspect':
             for rule in rules:
                 if rule['kind'] != item['kind'] or rule['status'] == 'consensus':
                     continue

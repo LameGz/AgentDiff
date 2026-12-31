@@ -134,3 +134,26 @@ print(settle(10))
 def test_broad_dynamic_or_invalid_imports_are_uncertain(source):
     from app.handoff_symbols import imported_symbols
     assert imported_symbols(source, 1) is None
+
+
+def test_pure_module_constants_regex_and_main_guard_still_narrow_safely():
+    from app.handoff_symbols import changed_symbols
+    before = b"""\
+import re
+
+MAX_BYTES: int = 32 * 1024
+FLAGS = frozenset({'a', 'b'})
+PAT = re.compile(r'[a-z]+', re.I)
+
+def parse(text):
+    return PAT.findall(text)
+
+def format_out(items):
+    return ','.join(items)
+
+if __name__ == '__main__':
+    print(parse('hi'))
+"""
+    after = before.replace(b'PAT.findall(text)', b'PAT.findall(text.strip())')
+    assert changed_symbols(before, after) == {'parse'}
+    assert changed_symbols(before, before.replace(b'32 * 1024', b'64 * 1024')) is None

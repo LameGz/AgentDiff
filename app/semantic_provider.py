@@ -24,6 +24,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -146,12 +147,36 @@ def load_providers(config_path: str | None = None) -> dict[str, ApiProvider]:
     return out
 
 
+_SAFE_ERROR_PREFIXES = (
+    "API 请求失败",
+    "API 请求超时",
+    "API 网络连接失败",
+    "API 响应过大",
+    "API 响应不是有效 UTF-8 JSON",
+    "API 返回空内容",
+)
+
+
 def call_api(provider: ApiProvider, system: str, user: str, timeout: float = _TIMEOUT_S) -> str:
     """Single read-only API call with strict URL validation and no redirect following."""
     if not isinstance(provider, ApiProvider) or not provider.usable:
         raise ValueError("无效或不可用的 API provider")
     try:
         return _request(provider, system, user, timeout)
+    except urllib.error.HTTPError as exc:
+        code = exc.code if isinstance(getattr(exc, "code", None), int) else 0
+        raise ValueError(f"API 请求失败（HTTP {code}）") from None
+    except (TimeoutError, socket.timeout):
+        raise ValueError("API 请求超时") from None
+    except urllib.error.URLError:
+        raise ValueError("API 网络连接失败") from None
+    except (json.JSONDecodeError, UnicodeError):
+        raise ValueError("API 响应不是有效 UTF-8 JSON") from None
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(_SAFE_ERROR_PREFIXES):
+            raise ValueError(msg) from None
+        raise ValueError("API 请求失败或响应无效") from None
     except Exception:
         # Transport errors, response bodies and even header errors can contain keys.
         raise ValueError("API 请求失败或响应无效") from None

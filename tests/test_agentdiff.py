@@ -48,8 +48,8 @@ def test_mcp_registration_lists_one_set_of_tools(monkeypatch, capsys, executable
     info, listing = [json.loads(line)['result'] for line in capsys.readouterr().out.splitlines()]
     assert info['serverInfo']['name'] == ('agentdiff' if prefix == 'agentdiff_' else 'agent-tree')
     names = [t['name'] for t in listing['tools']]
-    assert len(names) == len(set(names)) == len(mcp.TOOLS) == 2
-    assert set(names) == {prefix + 'team', prefix + 'handoff'}
+    assert len(names) == len(set(names)) == len(mcp.TOOLS) == 4
+    assert set(names) == {prefix + 'check', prefix + 'continue', prefix + 'team', prefix + 'handoff'}
 
 
 def test_both_mcp_names_observe_the_current_binding_and_reject_path_input(tmp_path, monkeypatch):

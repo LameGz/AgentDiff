@@ -15,20 +15,39 @@
 </p>
 
 <p align="center">
-  <b>同一个项目，五个开发者，五个不同的智能体。它们怎么一起把项目做完？</b><br>
-  先各自读代码，写下判断。AgentDiff 对照原话和代码证据，标出分歧、共识和未表态的人。<br>
-  确认关键决定后，用 Git 协调分工、验收和变更复核。纯 Python 3.10+ 标准库，零外部依赖，只有一个人安装也能开始。
+  <b>一个人带几个 AI 写代码，或者小团队共同维护一个项目：</b><br>
+  改完代码零配置看影响面、抓测试削弱与多 worktree 碰撞；让已验证的成果与 Spec 条目在源码变化后自动过期；<br>
+  脏工作区也能一键换窗口 / 换 AI 接着干。需要多人对齐时，离线比对独立审计分歧并用 Git 协调分工与验收。<br>
+  纯 Python 3.10+ 标准库，零外部依赖，本地 CLI + stdio MCP 开箱即用。
 </p>
 
 <p align="center">
+  <a href="#日常三板斧零配置即用">日常三板斧</a> ·
   <a href="#为什么做它">为什么做它</a> ·
   <a href="#认知分歧自动发现">认知分歧自动发现</a> ·
   <a href="#跑一次五人协作">五人演示</a> ·
   <a href="#只有一个人装也能用吗">从一个人开始</a> ·
   <a href="docs/team.md">协作指南</a> ·
-  <a href="#它怎么找到漏掉的任务">依赖发现</a> ·
   <a href="README.en.md">English</a>
 </p>
+
+## 日常三板斧（零配置即用）
+
+无需写 `plan.json`，无需启动后台服务，进入任意 Git 项目就能直接用：
+
+```sh
+# 1. AI 改完代码后立刻体检：反向影响面 + 未验证测试 + 删改断言告警 + 同机多 worktree 碰撞
+agentdiff check
+
+# 2. 跑通测试并记入可自动过期的本地验证账本（可选绑定 SPEC.md 验收行）
+agentdiff verify --spec SPEC.md:18 -- pytest tests/test_audit_match.py
+
+# 3. 写到一半（哪怕工作区是脏的）换窗口 / 换模型：保存现场或 10 秒接着干
+agentdiff continue save --done "已修复分组漏报" --next "补全三报告回归测试"
+agentdiff continue show
+```
+
+通过本地 stdio MCP（`agentdiff mcp`），宿主 AI 客户端可直接调用 `agentdiff_check`（只读）和 `agentdiff_continue`，做到改完自动体检、换窗口自动交接，同时保持 MCP 绝不执行任意 shell 命令的安全边界。
 
 ## 为什么做它
 

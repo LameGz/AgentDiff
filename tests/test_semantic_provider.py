@@ -129,3 +129,23 @@ def test_errors_are_bounded_and_never_echo_secrets(monkeypatch, raw):
     assert API.api_key not in str(exc.value)
     assert 'private prompt' not in str(exc.value)
     assert exc.value.__suppress_context__
+
+
+def test_http_and_timeout_errors_report_safe_category_without_leaking_secrets(monkeypatch):
+    class HttpFail:
+        def open(self, req, timeout):
+            raise urllib.error.HTTPError(req.full_url, 401, API.api_key, {}, BytesIO(b'secret'))
+
+    class TimeFail:
+        def open(self, req, timeout):
+            raise TimeoutError(API.api_key)
+
+    monkeypatch.setattr(urllib.request, 'build_opener', lambda *args: HttpFail())
+    with pytest.raises(ValueError, match='HTTP 401') as exc:
+        provider.call_api(API, 'sys', 'prompt')
+    assert API.api_key not in str(exc.value) and exc.value.__suppress_context__
+
+    monkeypatch.setattr(urllib.request, 'build_opener', lambda *args: TimeFail())
+    with pytest.raises(ValueError, match='超时') as exc:
+        provider.call_api(API, 'sys', 'prompt')
+    assert API.api_key not in str(exc.value) and exc.value.__suppress_context__

@@ -349,3 +349,29 @@ def test_bilingual_persistence_subjects(cn, en):
     item, = compare(f'{cn}会写入磁盘', f'The {en} is only kept in memory')
     assert item['status'] == 'conflict'
     assert not compare(f'{cn}会写入磁盘', f'The download {en} is only kept in memory')
+
+
+def test_third_report_on_another_file_or_platform_never_erases_existing_conflict():
+    groups = compare('MAX_JOBS=4 a.py:1', 'MAX_JOBS=7 a.py:1', 'MAX_JOBS=9 b.py:1')
+    assert len(groups) == 1
+    assert groups[0]['status'] == 'conflict'
+    assert 'a.py' in groups[0]['question'] and 'MAX_JOBS' in groups[0]['question']
+    assert groups[0]['absent'] == ['agent2']
+
+    restart = compare('Android 重启后可恢复任务', 'Android 不支持重启后恢复', 'Windows 重启后可恢复任务')
+    assert len(restart) == 1
+    assert restart[0]['status'] == 'conflict'
+    assert 'Android' in restart[0]['question']
+    assert restart[0]['absent'] == ['agent2']
+
+
+def test_retry_interval_and_compound_assignment_sentences():
+    interval, = compare('重试间隔 3 秒', 'retry backoff is 5s')
+    assert interval['status'] == 'conflict'
+    assert interval['question'] == '重试间隔'
+    assert not compare('重试间隔 3 秒', '缓存 TTL 为 3 秒')
+
+    compound = compare('MAX_JOBS=4，并且超时会自动重试', 'MAX_JOBS=7', '超时后不会自动重试')
+    by_q = {item['question']: item for item in compound}
+    assert by_q['MAX_JOBS']['status'] == 'conflict'
+    assert by_q['超时 · 是否自动重试']['status'] == 'conflict'

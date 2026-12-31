@@ -288,3 +288,38 @@ def test_five_independent_clients_see_the_same_shared_plan(repo, tmp_path, monke
     assert all(rows == reports[0] for rows in reports)
     assert reports[0][0]['handoff_to'] == ['resume（陈默）']
     assert team.brief(repo, mode='local')['goal'] == 'Private plan A'
+
+
+def test_plan_auto_topo_sort_team_decide_and_dirty_decoupling(repo, tmp_path, capsys):
+    # Reverse order: consumer listed BEFORE its dependency.
+    unordered = tmp_path / 'unordered.json'
+    unordered.write_text(json.dumps(dict(goal='Ordered automatically', tasks=[
+        dict(id='resume', task='Resume', owner='Chen', needs=['album'],
+             assumptions={'receipt': 'retry'}, contract=dict(write_paths=['resume.py'])),
+        dict(id='album', task='Album', owner='Lin', needs=[],
+             assumptions={'receipt': 'hold'}, contract=dict(write_paths=['album.py'])),
+        dict(id='win', task='Win', owner='Zhou', needs=[],
+             contract=dict(write_paths=['win.py'])),
+    ])), encoding='utf-8')
+    team.init(repo, plan=unordered, shared=True)
+    brief = team.brief(repo)
+    assert [t['id'] for t in brief['tasks']] == ['album', 'resume', 'win']
+    assert brief['disagreements'][0]['key'] == 'receipt'
+
+    # Confirm decision via CLI without hand-editing TEAM/plan.json.
+    main.main(['team', 'decide', '--workspace', str(repo), '--shared', 'receipt=hold'])
+    out = json.loads(capsys.readouterr().out)
+    assert out['decisions'] == {'receipt': 'hold'}
+    assert out['unresolved_disagreements'] == 1
+    assert rows(repo)['album']['status'] == 'ready'
+    assert rows(repo)['resume']['status'] == 'align'
+
+    # Dirty checkout warns at top level without flipping unrelated ready tasks to review,
+    # while still blocking new submissions/acceptances.
+    (repo / 'untracked.txt').write_text('wip\n', encoding='utf-8')
+    dirty_brief = team.brief(repo)
+    assert dirty_brief['dirty'] is True
+    assert {r['id']: r['status'] for r in dirty_brief['tasks']}['win'] == 'ready'
+    with pytest.raises(ValueError, match='未提交'):
+        team.update(repo, shared=True, task='win', by='Zhou', state='submitted',
+                    note='done', evidence='ok')

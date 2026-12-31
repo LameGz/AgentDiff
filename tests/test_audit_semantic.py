@@ -131,3 +131,21 @@ def test_unsafe_provider_output_fails_closed(data, monkeypatch, answer):
     with pytest.raises(ValueError) as exc:
         audit_semantic.request(packet, 'chosen')
     assert answer not in str(exc.value)
+
+
+def test_semantic_consensus_on_contradictory_quotes_downgrades_to_review():
+    docs = [
+        audit_sources.parse('by: 甲\n\n当前启用双签流程。', 'a.md'),
+        audit_sources.parse('by: 乙\n\n当前禁用双签流程。', 'b.md'),
+    ]
+    claims = [c for doc in docs for c in doc['claims']]
+    for c in claims:
+        c['stale'] = False
+    packet = audit_semantic.packet('a' * 40, docs)
+    output = {'snapshot': packet['snapshot'], 'topics': [
+        dict(question='双签流程状态', kind='current', positions=[
+            dict(id=c['id'], quote=c['text'], value='启用') for c in claims
+        ])
+    ]}
+    topic, = audit_semantic.validate(packet, output, claims)
+    assert topic['status'] == 'review' and topic['reason'] == 'polarity_suspect'

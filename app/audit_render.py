@@ -24,6 +24,8 @@ def _followup(t):
         return '多人引用了同一段代码。请核对他们说的是不是同一种情况，仅凭行号不能判断意见是否一致。'
     if t.get('reason') == 'method_mismatch':
         return '语义建议和本地规则对同一组材料的判断不同。对照完整原文，核对条件和结论。'
+    if t.get('reason') == 'polarity_suspect':
+        return '语义建议将这些原话归为共识，但本地检测到相反表述或不同数值。请直接核对原文。'
     if t.get('reason') == 'partial_subject':
         return '两种说法的范围只部分重合。请先举例，确认是否指同一个功能。'
     if t['status'] == 'review':

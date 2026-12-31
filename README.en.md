@@ -7,14 +7,32 @@
 </p>
 
 <p align="center">
-  <b>One project. Five developers. Five coding agents. How do they build it together?</b><br>
-  Compare independent audits, trace each claim to its source and see who needs to recheck a change.<br>
-  Pure Python 3.10+ standard library. Zero runtime dependencies. No background server. Teammates can participate with Git and Markdown.
+  <b>One developer running multiple coding agents—or a small team sharing one Git repo.</b><br>
+  Zero-setup working-tree impact checks, auto-invalidating local verifications, dirty-worktree AI handoffs, and offline cognitive-diff audits.<br>
+  Pure Python 3.10+ standard library. Zero runtime dependencies. Local CLI + stdio MCP. No background server.
 </p>
 
 <p align="center">
-  <a href="README.md">中文</a> · <a href="#compare-independent-audits">Compare independent audits</a> · <a href="#try-it-offline">Try it offline</a> · <a href="#start-with-one-developer">Start with one developer</a> · <a href="docs/migration.md">Migration</a> · <a href="LICENSE">MIT</a>
+  <a href="README.md">中文</a> · <a href="#daily-zero-setup-loop">Daily loop</a> · <a href="#compare-independent-audits">Compare independent audits</a> · <a href="#try-it-offline">Try it offline</a> · <a href="#start-with-one-developer">Start with one developer</a> · <a href="docs/migration.md">Migration</a> · <a href="LICENSE">MIT</a>
 </p>
+
+## Daily zero-setup loop
+
+No `plan.json` or daemon needed. Run inside any Git repository:
+
+```sh
+# 1. Instant post-edit check: reverse imports, untested affected tests, assertion-drop warnings, sibling worktree collisions
+agentdiff check
+
+# 2. Record a real verification (optionally bound to a SPEC.md line) that auto-invalidates when covered files change
+agentdiff verify --spec SPEC.md:18 -- pytest tests/test_audit_match.py
+
+# 3. Hand off across windows/models even on a dirty working tree (separates tool-observed facts from soft notes)
+agentdiff continue save --done "Fixed cross-file conflict masking" --next "Add 3-report regression tests"
+agentdiff continue show
+```
+
+Local stdio MCP (`agentdiff mcp`) exposes `agentdiff_check` (read-only), `agentdiff_continue`, `agentdiff_team`, and `agentdiff_handoff` without ever executing shell commands.
 
 ## The merge was clean. Why are there two photos?
 

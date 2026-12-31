@@ -33,6 +33,23 @@ def _check(item, fields):
         raise ValueError('语义对照包含未知字段或缺少必要字段')
 
 
+def _polarity_suspect(positions, kind):
+    """Catch a model assigning the same value to quotes that locally contradict each other."""
+    fact_values = {}
+    durations = set()
+    for p in positions:
+        for question, value in audit_match._facts(p['quote'], kind):
+            fact_values.setdefault(question, set()).add(value)
+        clean = audit_match._LOCATION.sub(' ', p['quote']).lower()
+        nums = [audit_match._number(m[0]) for m in audit_match._NUMBER.finditer(clean)
+                if m[2] and m[2].lower() in audit_match._UNITS]
+        if len(nums) == 1:
+            durations.add(nums[0])
+    if any(len(values) > 1 for values in fact_values.values()):
+        return True
+    return len(durations) > 1
+
+
 def validate(packet, output, claims):
     """Accept topic suggestions only when every attribution has an exact witness."""
     _check(output, ('snapshot', 'topics'))
@@ -67,6 +84,8 @@ def validate(packet, output, claims):
         topic = audit_match.topic(label, kind, positions, authors, 'semantic')
         if not topic:
             raise ValueError('语义对照至少需要两个不同署名')
+        if topic['status'] == 'consensus' and _polarity_suspect(positions, kind):
+            topic.update(status='review', reason='polarity_suspect')
         results.append(topic)
     return results
 
@@ -87,8 +106,13 @@ def request(packet, name):
     try:
         answer = semantic_provider.call_api(provider, packet['instructions'], payload)
         if not isinstance(answer, str) or len(answer.encode()) > 256 * 1024:
-            raise ValueError
+            raise ValueError('API 响应过大')
         fenced = re.fullmatch(r'\s*\x60{3}(?:json)?\s*(.*?)\s*\x60{3}\s*', answer, re.S)
         return json.loads(fenced[1] if fenced else answer, object_pairs_hook=team_store._unique)
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(semantic_provider._SAFE_ERROR_PREFIXES):
+            raise ValueError(f'模型请求失败（{msg}）。可去掉 --provider 使用离线比较') from None
+        raise ValueError('模型请求或响应解析失败。可去掉 --provider 使用离线比较') from None
     except Exception:
         raise ValueError('模型请求或响应解析失败。可去掉 --provider 使用离线比较') from None

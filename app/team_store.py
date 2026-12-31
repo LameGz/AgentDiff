@@ -1,6 +1,8 @@
 """Per-checkout private plans and an opt-in, portable TEAM/ interchange format."""
 from __future__ import annotations
 
+from collections import defaultdict
+import heapq
 import json
 import os
 from pathlib import Path
@@ -74,6 +76,43 @@ def _strings(items, limit):
     return [validate_text(item, limit) for item in items]
 
 
+def _topo_sort_tasks(tasks: list[dict]) -> list[dict]:
+    """Stably topologically sort tasks so hand-authored plans need not pre-order dependencies."""
+    by_id = {}
+    order = {}
+    for idx, node in enumerate(tasks):
+        nid = node['id']
+        if nid in by_id:
+            raise ValueError('交接计划任务重复、依赖悬空或顺序不合法')
+        by_id[nid] = node
+        order[nid] = idx
+    indegree = {nid: 0 for nid in by_id}
+    children: dict[str, list[str]] = defaultdict(list)
+    for node in tasks:
+        nid = node['id']
+        seen_dep: set[str] = set()
+        for dep in node['needs']:
+            if dep == nid or dep in seen_dep or dep not in by_id:
+                raise ValueError('交接计划任务重复、依赖悬空或顺序不合法')
+            seen_dep.add(dep)
+            children[dep].append(nid)
+            indegree[nid] += 1
+    heap = [order[nid] for nid, deg in indegree.items() if deg == 0]
+    heapq.heapify(heap)
+    ordered = []
+    while heap:
+        idx = heapq.heappop(heap)
+        node = tasks[idx]
+        ordered.append(node)
+        for child in children[node['id']]:
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                heapq.heappush(heap, order[child])
+    if len(ordered) != len(tasks):
+        raise ValueError('交接计划任务重复、依赖悬空或顺序不合法')
+    return ordered
+
+
 def normalize(data, base=None):
     _fields(data, ('goal', 'decisions', 'tasks', 'base'))
     base = base or data.get('base')
@@ -81,7 +120,7 @@ def normalize(data, base=None):
         raise ValueError('需要完整的 Git 基线提交 ID')
     tasks = data.get('tasks')
     if not isinstance(tasks, list) or not 1 <= len(tasks) <= 96:
-        raise ValueError('需要 1–96 个按依赖排序的任务')
+        raise ValueError('需要 1–96 个任务')
     plan = dict(goal=validate_text(data.get('goal'), 500), base=base,
                 decisions=validate_assumptions(data.get('decisions', {})), tasks=[])
     for node in tasks:
@@ -102,6 +141,7 @@ def normalize(data, base=None):
             needs=_strings(node.get('needs', []), 40), skills=_strings(node.get('skills', []), 80),
             acceptance=_strings(node.get('acceptance', []), 400), contract=contract,
             assumptions=validate_assumptions(node.get('assumptions', {}))))
+    plan['tasks'] = _topo_sort_tasks(plan['tasks'])
     project_tasks(plan, digest(base), discover=True)
     return plan
 
@@ -171,6 +211,23 @@ def refresh_snapshot(folder, text):
     with NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=folder, delete=False) as f:
         temp = Path(f.name)
         f.write(snapshot(text))
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def save_plan(folder, plan):
+    """Atomically write a validated plan.json back into an existing team folder."""
+    path = _regular(folder / 'plan.json')
+    if not path.is_file():
+        raise ValueError('找不到计划文件 plan.json')
+    data = json.dumps(plan, ensure_ascii=False, indent=2) + '\n'
+    if len(data.encode('utf-8')) > PLAN_BYTES:
+        raise ValueError('计划超过 256 KiB')
+    with NamedTemporaryFile(mode='w', encoding='utf-8', newline='\n', dir=folder, delete=False) as f:
+        temp = Path(f.name)
+        f.write(data)
     try:
         temp.replace(path)
     finally:

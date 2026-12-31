@@ -218,6 +218,25 @@ def _facts(raw, kind):
     yes_no = '否' if negative else '是'
     pairs = list(_ASSIGN.finditer(clean))
     if pairs:
+        tail = clean[pairs[-1].end():]
+        split_tail = re.match(r'\s*[，,]\s*(?:(?:并且|而且|但是|同时|且|但|并)\s*|(?:and|but)\s+)(.+)', tail, re.I)
+        if split_tail:
+            head_clean = clean[:pairs[-1].end()].strip(' *。，,；;！! .')
+            head_text = unicodedata.normalize('NFKC', head_clean).lower()
+            head_action = head_text
+            head_conditions = []
+            for label, rx in _CONDITIONS:
+                head_action, hits = re.subn(rx, ' ', head_action)
+                if hits:
+                    head_conditions.append(label)
+            head_domain = ' '.join(_contexts(head_text))
+            head_scope = ' · '.join(s for s in (head_domain, head_conditions[0] if head_conditions else '') if s)
+            head_qual = head_scope + ' · ' if head_scope else ''
+            if not re.search(r'不是|并非|不得|不应|不要|不能|去掉|删除|\b(?:not|never|remove)\b', head_action):
+                for m in pairs:
+                    yield head_qual + m[1], _number(m[2])
+            yield from _facts(split_tail[1], kind)
+            return
         if re.search(r'不是|并非|不得|不应|不要|不能|去掉|删除|\b(?:not|never|remove)\b', action_text):
             return
         for m in pairs:
@@ -278,9 +297,15 @@ def _facts(raw, kind):
                 prop = '重试次数'
             elif re.search(r'超时|timeout', text):
                 prop = '超时时间'
+            elif re.search(r'重试|retr(?:y|ies)', text) and value.endswith(' ms'):
+                prop = '重试间隔'
+            elif '并发' in text:
+                prop = '并发上限'
+            elif re.search(r'\bttl\b|有效期|过期时间', text):
+                prop = 'TTL'
             else:
-                prop = '并发上限' if '并发' in text else 'TTL'
-            if prop in ('超时时间', 'TTL') and not n[2] and re.match(r'\s*[a-z]', text[n.end():]):
+                return
+            if prop in ('超时时间', '重试间隔', 'TTL') and not n[2] and re.match(r'\s*[a-z]', text[n.end():]):
                 return  # e.g. "timeout for 3 hosts" gives a count, not a duration
             subject = _subject(text, domain)
             yield (subject + ' · ' if subject else '') + prop, value
@@ -347,6 +372,24 @@ def _scope_overlap(groups, authors):
             break
 
 
+def _partition_by_tags(positions, tag_sets, question, kind, authors):
+    """When all positions share no common scope, emit sub-topics for scopes with >=2 authors."""
+    known = [s for s in tag_sets if s]
+    if not known or set.intersection(*known):
+        return [(question, positions)]
+    emitted, seen_keys = [], set()
+    for tag in sorted(set.union(*known)):
+        subset = [p for p, tags in zip(positions, tag_sets) if tag in tags]
+        if len({p['by'] for p in subset}) < 2:
+            continue
+        key = tuple(sorted((p['id'], p['value'], p['quote']) for p in subset))
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        emitted.append((f'{tag} · {question}', subset))
+    return emitted
+
+
 def discover(claims):
     authors = {c['by'] for c in claims}
     groups = defaultdict(list)
@@ -373,31 +416,40 @@ def discover(claims):
     result = list(_scope_overlap(groups, authors))
     ambiguous = {p['id'] for t in result for p in t['positions']}
     for (kind, question), positions in sorted(groups.items()):
-        # A generic timeout in two different files need not refer to the same setting.
-        if (question in ('超时时间', '并发上限', '重试次数', 'TTL') or question.startswith('行为 · ')
+        candidates = [(question, positions)]
+        # A generic timeout or constant in two different files need not refer to the same setting.
+        # Partition by file/platform instead of dropping the whole group when a third report cites another scope.
+        if (question in ('超时时间', '并发上限', '重试次数', '重试间隔', 'TTL') or question.startswith('行为 · ')
                 or question.endswith(' 的执行方式')
                 or re.fullmatch(r'[a-zA-Z_][\w.-]*', question)):
             scopes = [{e['path'] for e in by_id[p['id']]['evidence']} for p in positions]
-            known = [s for s in scopes if s]
-            if known and not set.intersection(*known):
-                continue
+            candidates = _partition_by_tags(positions, scopes, question, kind, authors)
         if question.endswith(' 的执行方式'):
-            qualified = {name for p in positions for name in re.findall(
-                r'\x60([a-zA-Z_][\w.]{0,60})\x60', p['quote']) if '.' in name}
-            if len(qualified) > 1:
-                continue
+            next_candidates = []
+            for label, subset in candidates:
+                qual_sets = [
+                    {name for name in re.findall(r'\x60([a-zA-Z_][\w.]{0,60})\x60', p['quote']) if '.' in name}
+                    for p in subset
+                ]
+                if len(set.union(*qual_sets) if qual_sets else set()) > 1:
+                    next_candidates.extend(_partition_by_tags(subset, qual_sets, label, kind, authors))
+                else:
+                    next_candidates.append((label, subset))
+            candidates = next_candidates
         if question == _RESTART_QUESTION[kind]:
-            platforms = [{s for s in _contexts(p['quote'].lower()) if s in ('Android', 'iOS', 'Windows', 'Linux')}
-                         for p in positions]
-            known = [s for s in platforms if s]
-            if known and not set.intersection(*known):
+            next_candidates = []
+            for label, subset in candidates:
+                platforms = [{s for s in _contexts(p['quote'].lower()) if s in ('Android', 'iOS', 'Windows', 'Linux')}
+                             for p in subset]
+                next_candidates.extend(_partition_by_tags(subset, platforms, label, kind, authors))
+            candidates = next_candidates
+        for label, subset in candidates:
+            item = topic(label, kind, subset, authors)
+            if (item and item['status'] == 'consensus' and question.startswith('范围 · ')
+                    and all(p['id'] in ambiguous for p in subset)):
                 continue
-        item = topic(question, kind, positions, authors)
-        if (item and item['status'] == 'consensus' and question.startswith('范围 · ')
-                and all(p['id'] in ambiguous for p in positions)):
-            continue
-        if item:
-            result.append(item)
+            if item:
+                result.append(item)
     return result
 
 

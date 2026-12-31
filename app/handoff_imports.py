@@ -19,9 +19,13 @@ def _python(path, source, files, root):
 
     found, partial = set(), False
     package = path[len(root):].split('/')[:-1]
+    src_root = root + 'src/'
+    has_src_layout = any(f.startswith(src_root) and f.endswith('.py') for f in files)
+    abs_roots = (root, src_root) if has_src_layout else (root,)
 
     def known_package(name):
-        return root + name.partition('.')[0] + '/__init__.py' in files
+        top = name.partition('.')[0]
+        return any(base + top + '/__init__.py' in files for base in abs_roots)
 
     def record(stem, line):
         nonlocal partial
@@ -32,26 +36,64 @@ def _python(path, source, files, root):
             found.add((next(iter(choices)), line))
         return bool(choices)
 
+    def record_abs(module_name, line):
+        rel = module_name.replace('.', '/')
+        return any(record(base + rel, line) for base in abs_roots)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for name in node.names:
-                if not record(root + name.name.replace('.', '/'), node.lineno) and known_package(name.name):
+                if not record_abs(name.name, node.lineno) and known_package(name.name):
                     partial = True
         elif isinstance(node, ast.ImportFrom):
             if node.level > len(package) + 1:
                 partial = True
                 continue
-            parent = package[:len(package) - node.level + 1] if node.level else []
-            parts = parent + (node.module.split('.') if node.module else [])
-            stem = root + '/'.join(parts)
-            matched = bool(parts) and record(stem, node.lineno)
-            # A name can be either an exported symbol or a submodule of a package.
-            if stem + '.py' not in files:
-                for name in node.names:
-                    child = root + '/'.join([*parts, name.name])
-                    matched |= record(child, node.lineno)
-            if not matched and (node.level or known_package(node.module)):
+            if any(name.name == '*' for name in node.names):
                 partial = True
+            if node.level:
+                parent = package[:len(package) - node.level + 1]
+                parts = parent + (node.module.split('.') if node.module else [])
+                stem = root + '/'.join(parts)
+                matched = bool(parts) and record(stem, node.lineno)
+                if stem + '.py' not in files:
+                    for name in node.names:
+                        if name.name == '*':
+                            continue
+                        child = root + '/'.join([*parts, name.name])
+                        matched |= record(child, node.lineno)
+                if not matched:
+                    partial = True
+            else:
+                parts = node.module.split('.') if node.module else []
+                matched = False
+                for base in abs_roots:
+                    stem = base + '/'.join(parts)
+                    hit = bool(parts) and record(stem, node.lineno)
+                    if stem + '.py' not in files:
+                        for name in node.names:
+                            if name.name == '*':
+                                continue
+                            child = base + '/'.join([*parts, name.name])
+                            hit |= record(child, node.lineno)
+                    matched |= hit
+                if not matched and node.module and known_package(node.module):
+                    partial = True
+        elif isinstance(node, ast.Call):
+            func = node.func
+            is_dyn = (
+                (isinstance(func, ast.Name) and func.id in ('__import__', 'import_module'))
+                or (isinstance(func, ast.Attribute) and func.attr == 'import_module')
+            )
+            if is_dyn:
+                if (len(node.args) == 1 and not node.keywords
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                        and re.fullmatch(r'[A-Za-z_][\w.]*', node.args[0].value)):
+                    if not record_abs(node.args[0].value, node.lineno):
+                        partial = True
+                else:
+                    partial = True
     return sorted(found), partial
 
 
@@ -173,8 +215,16 @@ def _js_choices(target, files):
     return variants & files
 
 
+_JSONC_COMMENT = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', re.DOTALL)
+
+
+def _strip_jsonc_comments(text: str) -> str:
+    """Strip // and /* */ comments outside JSON strings while keeping strict JSON rules."""
+    return _JSONC_COMMENT.sub(lambda m: m[0] if m[0].startswith('"') else '', text)
+
+
 def _aliases(config, path, files, root):
-    """Only trust simple, single-target paths in an ancestor's strict JSON tsconfig."""
+    """Only trust simple, single-target paths in an ancestor's tsconfig (strict JSON + comments)."""
     if config is None:
         return {}
     filename, raw = config
@@ -194,7 +244,8 @@ def _aliases(config, path, files, root):
         raise ValueError
 
     try:
-        cfg = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=unique, parse_constant=invalid)
+        cleaned = _strip_jsonc_comments(raw.decode('utf-8-sig'))
+        cfg = json.loads(cleaned, object_pairs_hook=unique, parse_constant=invalid)
     except (ValueError, RecursionError):
         return {}
     if not isinstance(cfg, dict) or 'extends' in cfg or not isinstance(cfg.get('compilerOptions'), dict):
@@ -217,8 +268,31 @@ def _aliases(config, path, files, root):
     return aliases
 
 
+def _dart_package(pubspec, path, files, root):
+    """Read only the top-level package name from an ancestor pubspec.yaml."""
+    if pubspec is None:
+        return None
+    filename, raw = pubspec
+    directory = posixpath.dirname(filename)
+    if (filename not in files or not filename.startswith(root) or '..' in filename.split('/')
+            or posixpath.basename(filename) != 'pubspec.yaml' or len(raw) > 65536
+            or (directory and not path.startswith(directory + '/'))):
+        return None
+    try:
+        text = raw.decode('utf-8-sig')
+    except UnicodeError:
+        return None
+    for line in text.splitlines():
+        m = re.match(r'^name\s*:\s*["\']?([A-Za-z_][A-Za-z0-9_]*)["\']?\s*(?:#.*)?$', line)
+        if m:
+            lib_dir = posixpath.join(directory, 'lib') if directory else 'lib'
+            return m[1], lib_dir, filename
+    return None
+
+
 def imports(path: str, source: str, files: set[str], prefix: str = '', *,
-            tsconfig: tuple[str, bytes] | None = None) -> tuple[list[tuple[str, int]], bool]:
+            tsconfig: tuple[str, bytes] | None = None,
+            pubspec: tuple[str, bytes] | None = None) -> tuple[list[tuple[str, int]], bool]:
     """Return unique (Git path, statement line) pairs and a flag for unresolved local references."""
     root = prefix.rstrip('/') + '/' if prefix not in ('', '.') else ''
     suffix = posixpath.splitext(path)[1].lower()
@@ -230,13 +304,27 @@ def imports(path: str, source: str, files: set[str], prefix: str = '', *,
     parent = posixpath.dirname(path[len(root):])
     dart = suffix == '.dart'
     aliases = {} if dart else _aliases(tsconfig, path, files, root)
+    dart_pkg = _dart_package(pubspec, path, files, root) if dart else None
     found, partial = set(), False
     for literal, line in _specifiers(source, dart, suffix in ('.jsx', '.tsx')):
         if not literal or not literal.startswith(("'", '"')) or '\\' in literal:
             partial = True
             continue
         spec = literal[1:-1]
-        if dart and spec.startswith(('dart:', 'package:')):
+        if dart and spec.startswith('dart:'):
+            continue
+        if dart and spec.startswith('package:'):
+            if dart_pkg and spec.startswith(f'package:{dart_pkg[0]}/'):
+                tail = spec[len(f'package:{dart_pkg[0]}/'):]
+                if not tail or tail.startswith('/') or '..' in tail.split('/'):
+                    partial = True
+                    continue
+                target = posixpath.normpath(posixpath.join(dart_pkg[1], tail))
+                if target in files:
+                    found.add((dart_pkg[2], line))
+                    found.add((target, line))
+                else:
+                    partial = True
             continue
         keys = [key for key in aliases if spec.startswith(key)]
         if keys:

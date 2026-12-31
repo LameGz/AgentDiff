@@ -2,6 +2,21 @@
 
 所有重要变更记录在此。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.5.0] · 2026-12-31
+
+### 面向一人多 AI（OPC）与小项目的日常闭环
+
+- **新增零配置改后体检 `agentdiff check`**（`app/workspace_graph.py`、`app/check_continue.py`）：无需 `plan.json` 或预先初始化，直接分析当前 Git 脏工作区（或 `--base` 到 `HEAD`）的反向导入影响面、Python 变化函数命中提示、受影响但未验证的测试、测试 diff 断言净减少 / 新增 `skip` 告警，以及同机多 `git worktree` 直接与依赖级碰撞；支持文本、JSON 与零 JS 带 CSP 的单文件 HTML。
+- **新增自动过期本地验证账本 `agentdiff verify`**（`app/verify_store.py`）：仅在本地 CLI 显式执行 `agentdiff verify [--spec SPEC.md:行号] -- <命令>`，自动反推测试命令覆盖的源码依赖并记录 SHA-256 指纹，后续任意未提交改动或 Spec 条目改动均自动将对应验证标为 `stale` / `spec_changed`。
+- **新增支持脏工作区的同机换 AI 交接 `agentdiff continue`**（`app/check_continue.py`）：区分工具实时读取的硬事实与上个窗口填写的软上下文；工作区未提交修改指纹一致时直接 `ready` 续作，发生变动时输出精确 `drift` 清单而不锁死正文。
+- **MCP 扩展至 4 个本地工具**：新增 `agentdiff_check`（纯只读）与 `agentdiff_continue`（不执行任意命令），保留 `agentdiff_team`、`agentdiff_handoff` 与 `agenttree_*` 兼容前缀。
+
+### 核心准确度修复与体验打磨（v0.4.1 合并纳入）
+
+- **审计对比与语义防曲解**：修复 `audit_match.py` 第三份报告引用其他文件或平台时用全组交集静默抹除已有冲突的问题；拆分重试间隔（`重试间隔`）与 `TTL` 避免误归类；修复赋值语句早返回截断同句其余事实及条件词污染；`audit_semantic.py` 新增离线极性/数值复核（`polarity_suspect`），阻止模型把明显相反原话强行归为共识。
+- **静态导入与符号级覆盖增强**：`handoff_imports.py` 支持 Python `src/` 布局、`from pkg import *` 与 `importlib.import_module` 识别/未完整标记、Dart 读取 `pubspec.yaml` 解析自身 `package:` 引用、带注释的 JSONC `tsconfig.json`；`handoff_symbols.py` 放宽 `re.compile` 与纯模块级常量表达式，在 AgentDiff 自身 `app/` 上的覆盖率从 4/24（16.7%）提升至 14/24（58%）。
+- **团队流程与错误诊断**：`team_store.normalize` 自动稳定拓扑排序，不再要求手写 `plan.json` 预先排序；新增 `agentdiff team decide key=value`；解耦脏工作区提示与无关任务状态（仍阻止脏工作区提交/验收）；`semantic_provider.py` 补充脱敏错误类别（HTTP 状态码 / 超时 / 网络 / JSON 解析），仍不泄露密钥或上下文。
+
 ## [0.4.0] · 2026-12-27
 
 ### 架构收敛（只保留 AgentDiff 核心）
